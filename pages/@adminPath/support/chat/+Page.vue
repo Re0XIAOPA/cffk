@@ -34,7 +34,7 @@
             </button>
             <DropdownMenu>
               <DropdownMenuTrigger as-child>
-                <button type="button" class="absolute right-1.5 top-2 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-background focus-visible:opacity-100 group-hover:opacity-100" :aria-label="`${item.userName} 会话操作`"><MoreHorizontalIcon :size="14" /></button>
+                <button type="button" class="absolute right-1.5 top-2 rounded p-1 text-muted-foreground opacity-60 transition-opacity hover:bg-background hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100" :aria-label="`${item.userName} 会话操作`"><MoreHorizontalIcon :size="14" /></button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" class="w-44">
                 <DropdownMenuItem @select.prevent="togglePinned(item)"><PinIcon data-icon="inline-start" />{{ item.pinned ? "取消置顶" : "置顶会话" }}</DropdownMenuItem>
