@@ -108,6 +108,7 @@ export const zhCNErrorMessages: Record<string, string> = {
   SUPPORT_MESSAGE_EMPTY: "消息不能为空。",
   SUPPORT_MESSAGE_TOO_LONG: "单条消息不能超过 2000 个字符。",
   SUPPORT_MESSAGE_TOO_FAST: "发送太快了，请稍后再试。",
+  SUPPORT_CONVERSATION_CLOSED: "本次会话已结束，请开启新对话后再发送消息。",
   SUPPORT_CONVERSATION_NOT_FOUND: "该会话不存在或已被清理。",
   DISCOUNT_BATCH_COUNT_INVALID: "批量生成数量需在 1 到 200 之间。",
   DISCOUNT_BATCH_LENGTH_INVALID: "兑换码随机部分长度需在 6 到 32 之间。",

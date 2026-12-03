@@ -108,6 +108,7 @@ export const zhTWErrorMessages: Record<string, string> = {
   SUPPORT_MESSAGE_EMPTY: "訊息不能為空。",
   SUPPORT_MESSAGE_TOO_LONG: "單則訊息不能超過 2000 個字元。",
   SUPPORT_MESSAGE_TOO_FAST: "傳送太快，請稍後再試。",
+  SUPPORT_CONVERSATION_CLOSED: "此次對話已結束，請開啟新對話後再傳送訊息。",
   SUPPORT_CONVERSATION_NOT_FOUND: "此對話不存在或已被清理。",
   DISCOUNT_BATCH_COUNT_INVALID: "批次產生數量需介於 1 到 200 之間。",
   DISCOUNT_BATCH_LENGTH_INVALID: "兌換碼隨機部分長度需介於 6 到 32 之間。",

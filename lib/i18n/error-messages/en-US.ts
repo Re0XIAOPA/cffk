@@ -108,6 +108,7 @@ export const enUSErrorMessages: Record<string, string> = {
   SUPPORT_MESSAGE_EMPTY: "Message cannot be empty.",
   SUPPORT_MESSAGE_TOO_LONG: "A message cannot exceed 2000 characters.",
   SUPPORT_MESSAGE_TOO_FAST: "You are sending too fast. Please try again shortly.",
+  SUPPORT_CONVERSATION_CLOSED: "This conversation has ended. Start a new one to send messages.",
   SUPPORT_CONVERSATION_NOT_FOUND: "That conversation does not exist.",
   DISCOUNT_BATCH_COUNT_INVALID: "Batch size must be between 1 and 200.",
   DISCOUNT_BATCH_LENGTH_INVALID: "The random part of a code must be between 6 and 32 characters.",

@@ -12,6 +12,7 @@
       <label class="grid gap-3 text-sm font-medium"><span>欢迎语</span><Textarea v-model="form.welcomeMessage" rows="3" class="resize-none" maxlength="500" /></label>
       <label class="grid items-center gap-3 text-sm font-medium sm:grid-cols-[8rem_minmax(0,1fr)]"><span>回复时效提示</span><Input v-model="form.responseNote" maxlength="60" placeholder="通常 5 分钟内回复" /></label>
       <label class="grid items-center gap-3 text-sm font-medium sm:grid-cols-[8rem_minmax(0,1fr)]"><span>在线时间说明</span><Input v-model="form.availabilityNote" maxlength="100" placeholder="每日 10:00–22:00 在线" /></label>
+      <label class="grid items-center gap-3 text-sm font-medium sm:grid-cols-[8rem_minmax(0,1fr)]"><span>自动结束会话</span><Input v-model.number="form.autoCloseMinutes" type="number" min="0" max="1440" class="w-32" /><span class="text-xs font-normal text-muted-foreground">分钟，0 表示不自动结束。仅当用户在该时长内没有任何消息时生效。</span></label>
     </div>
 
     <div class="grid gap-3 rounded-lg border p-5">
@@ -54,6 +55,7 @@ const form = reactive({
   welcomeMessage: "",
   availabilityNote: "每日 10:00–22:00 在线",
   responseNote: "通常 5 分钟内回复",
+  autoCloseMinutes: 120,
   isEnabled: true,
   faq: [] as SupportFaq[],
 });
@@ -63,7 +65,7 @@ const error = ref<string | null>(null);
 onMounted(async () => {
   try {
     const settings = await runTelefunc(() => onGetSupportSettings(), { notifyError: false });
-    Object.assign(form, { agentName: settings.agentName, avatarUrl: settings.avatarUrl ?? "", status: settings.status, welcomeMessage: settings.welcomeMessage, availabilityNote: settings.availabilityNote, responseNote: settings.responseNote, isEnabled: settings.isEnabled, faq: settings.faq });
+    Object.assign(form, { agentName: settings.agentName, avatarUrl: settings.avatarUrl ?? "", status: settings.status, welcomeMessage: settings.welcomeMessage, availabilityNote: settings.availabilityNote, responseNote: settings.responseNote, autoCloseMinutes: settings.autoCloseMinutes, isEnabled: settings.isEnabled, faq: settings.faq });
   } catch (cause) { error.value = userErrorMessage(cause); }
 });
 
@@ -72,7 +74,7 @@ function addFaq() { form.faq.push({ id: Math.random().toString(36).slice(2, 10),
 async function save() {
   saving.value = true; error.value = null;
   try {
-    await runTelefunc(() => onSaveSupportSettings({ agentName: form.agentName, avatarUrl: form.avatarUrl || null, status: form.status, welcomeMessage: form.welcomeMessage, availabilityNote: form.availabilityNote, responseNote: form.responseNote, isEnabled: form.isEnabled, faq: form.faq.filter((item) => item.question.trim() && item.answer.trim()) }), { successMessage: "客服配置已保存。" });
+    await runTelefunc(() => onSaveSupportSettings({ agentName: form.agentName, avatarUrl: form.avatarUrl || null, status: form.status, welcomeMessage: form.welcomeMessage, availabilityNote: form.availabilityNote, responseNote: form.responseNote, autoCloseMinutes: form.autoCloseMinutes, isEnabled: form.isEnabled, faq: form.faq.filter((item) => item.question.trim() && item.answer.trim()) }), { successMessage: "客服配置已保存。" });
   } catch (cause) { error.value = userErrorMessage(cause); } finally { saving.value = false; }
 }
 </script>

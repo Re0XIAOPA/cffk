@@ -36,7 +36,7 @@
                 </div>
                 <p v-if="!methods.length" class="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{{ messages.productCheckout.noAvailablePaymentChannel }}</p>
                 <label class="grid min-w-0 gap-2 text-sm font-medium"><span class="flex items-center gap-1"><span class="text-destructive">*</span> {{ messages.productCheckout.contactEmail }}</span><Input v-model="contactValue" type="email" autocomplete="email" required /></label>
-                <label class="grid min-w-0 gap-2 text-sm font-medium"><span class="flex items-center gap-1"><span class="text-destructive">*</span> {{ messages.productCheckout.quantity }}</span><div class="flex items-center gap-2"><Button type="button" variant="outline" size="icon" class="size-9 shrink-0" :disabled="quantity <= selectedSku.minBuy" aria-label="减少数量" @click="stepQuantity(-1)">-</Button><Input v-model="quantityInput" class="w-20 text-center" type="text" inputmode="numeric" autocomplete="off" required @input="onQuantityType" @blur="clampQuantity" @wheel.prevent /><Button type="button" variant="outline" size="icon" class="size-9 shrink-0" :disabled="quantity >= purchaseLimit" aria-label="增加数量" @click="stepQuantity(1)">+</Button></div><span class="text-xs font-normal text-muted-foreground"><template v-if="isOutOfStock">库存不足，暂不可购买</template><template v-else>{{ t(messages.productCheckout.availableStock, { count: availableStock }) }}<template v-if="purchaseLimit <= selectedSku.minBuy"> · 当前限购上限 {{ purchaseLimit }} 件，已达上限</template></template></span></label>
+                <label class="grid min-w-0 gap-2 text-sm font-medium"><span class="flex items-center gap-1"><span class="text-destructive">*</span> {{ messages.productCheckout.quantity }}</span><div class="flex items-center gap-2"><Button type="button" variant="outline" size="icon" class="size-9 shrink-0" :disabled="quantity <= selectedSku.minBuy" aria-label="减少数量" @click="stepQuantity(-1)">-</Button><Input v-model="quantityInput" class="w-20 cursor-default select-none text-center" type="text" inputmode="numeric" autocomplete="off" required @input="onQuantityType" @blur="clampQuantity" @wheel.prevent @selectstart.prevent /><Button type="button" variant="outline" size="icon" class="size-9 shrink-0" :disabled="quantity >= purchaseLimit" aria-label="增加数量" @click="stepQuantity(1)">+</Button></div><span class="text-xs font-normal text-muted-foreground"><template v-if="isOutOfStock">库存不足，暂不可购买</template><template v-else>{{ t(messages.productCheckout.availableStock, { count: availableStock }) }}<template v-if="purchaseLimit <= selectedSku.minBuy"> · 当前限购上限 {{ purchaseLimit }} 件，已达上限</template></template></span></label>
                 <FieldSet v-if="selectedSku.deliveryType === 'EXPRESS'" class="min-w-0 gap-4">
                   <FieldLegend>{{ messages.productCheckout.shippingAddress }}</FieldLegend>
                   <Field v-if="addresses.length" class="min-w-0"><FieldLabel for="checkout-address">{{ messages.productCheckout.selectSavedAddress }}</FieldLabel><Select :model-value="selectedAddress" class="block w-full min-w-0" @update:model-value="onAddressSelectionChange"><SelectTrigger id="checkout-address" class="w-full! min-w-0 max-w-full **:data-[slot=select-value]:min-w-0 **:data-[slot=select-value]:flex-1 **:data-[slot=select-value]:truncate"><SelectValue :placeholder="messages.productCheckout.selectShippingAddress" /></SelectTrigger><SelectContent><SelectItem v-for="item in addresses" :key="String(item.id)" :value="String(item.id)">{{ item.recipientName }} · {{ item.phone }} · {{ addressSummary(item) }}</SelectItem><SelectItem value="new">{{ messages.productCheckout.enterNewAddress }}</SelectItem><SelectItem v-if="!user" value="clear-local-addresses" class="text-destructive focus:text-destructive">{{ messages.productCheckout.clearBrowserAddresses }}</SelectItem></SelectContent></Select></Field>
@@ -51,13 +51,13 @@
                 </FieldSet>
                 <div v-if="methods.length" class="grid gap-2 text-sm font-medium">
                   <span>{{ messages.productCheckout.paymentMethod }}</span>
-                  <div class="grid grid-cols-2 gap-2" role="group" :aria-label="messages.productCheckout.paymentMethod">
+                  <div class="grid gap-2" :class="methods.length > 1 ? 'grid-cols-2' : 'grid-cols-1'" role="group" :aria-label="messages.productCheckout.paymentMethod">
                     <Button
                       v-for="item in methods"
                       :key="item.key"
                       type="button"
                       :variant="selectedMethod === item.key ? 'default' : 'outline'"
-                      class="h-auto min-h-10 justify-start whitespace-normal px-3 py-2 text-left text-sm leading-5"
+                      class="h-auto min-h-10 justify-center whitespace-normal px-3 py-2 text-center text-sm leading-5"
                       :aria-pressed="selectedMethod === item.key"
                       @click="selectedMethod = item.key"
                     >
@@ -214,8 +214,11 @@ const quantityInput = computed({ get: () => String(quantity.value), set: (value:
 function onQuantityType(event: Event) {
   const target = event.target as HTMLInputElement;
   const digits = target.value.replace(/[^0-9]/g, "").slice(0, 6);
-  target.value = digits;
-  quantity.value = digits === "" ? 0 : Number(digits);
+  const min = selectedSku.value.minBuy;
+  const next = digits === "" ? min : Math.min(purchaseLimit.value, Math.max(min, Number(digits)));
+  const normalized = String(next);
+  target.value = normalized;
+  quantity.value = next;
 }
 function stepQuantity(delta: number) { const next = Number(quantity.value || 0) + delta; quantity.value = Math.min(purchaseLimit.value, Math.max(selectedSku.value.minBuy, next)); }
 function clampQuantity() { const next = Number(quantity.value || 0); if (!Number.isFinite(next)) { quantity.value = selectedSku.value.minBuy; return; } quantity.value = Math.min(purchaseLimit.value, Math.max(selectedSku.value.minBuy, Math.trunc(next))); }
