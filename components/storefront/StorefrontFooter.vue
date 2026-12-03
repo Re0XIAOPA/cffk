@@ -2,7 +2,7 @@
   <footer>
     <div class="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center">
       <p class="whitespace-pre-wrap">{{ footerText }}</p>
-      <nav class="flex flex-wrap items-center gap-x-4 gap-y-1 sm:ml-auto" aria-label="法律与服务条款">
+      <nav class="flex flex-wrap items-center gap-x-4 gap-y-1 sm:ml-auto sm:mr-16" aria-label="法律与服务条款">
         <a v-for="link in legalLinks" :key="link.href" :href="link.href" class="hover:text-foreground hover:underline">{{ link.label }}</a>
       </nav>
     </div>
