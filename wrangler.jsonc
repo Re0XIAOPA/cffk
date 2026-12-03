@@ -9,23 +9,44 @@
       "name": "EMAIL"
     }
   ],
+  "kv_namespaces": [
+    {
+      "binding": "CFFK_KV",
+      "id": "f50a436b21d74e3c90020f9c02507c6e"
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "cffk_db",
-      "migrations_dir": "database/migrations",
-      // "database_id": "6ccaa772-9379-494a-8548-7a1bb74e30da" // 一键部署必须注释/
+      "database_id": "8af44bb0-ea00-4b3a-80e6-77d06c2a6f23",
+      "migrations_dir": "database/migrations"
     }
   ],
   "compatibility_flags": [
     "nodejs_compat",
-     "global_fetch_strictly_public"
+    "global_fetch_strictly_public"
   ],
   "triggers": {
     "crons": ["* * * * *"]
   },
   "observability": {
-		"enabled": true,
-		"head_sampling_rate": 0.1
-	},
+    "enabled": true,
+    "head_sampling_rate": 0.1,
+    "redact_query_string": false,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 0.1,
+      "invocation_logs": true,
+      "persist": true
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1,
+      "persist": true
+    },
+    "issues": {
+      "enabled": true
+    }
+  }
 }
