@@ -43,15 +43,20 @@
           </template>
           <span v-else class="text-sm text-muted-foreground">选择左侧会话查看聊天记录</span>
           <div v-if="thread" class="ml-auto flex items-center gap-1.5">
+            <template v-if="selectMode">
+              <span class="text-xs text-muted-foreground">已选 {{ selectedIds.length }} 条</span>
+              <Button variant="ghost" size="sm" class="h-8" @click="exitSelectMode">完成</Button>
+            </template>
             <Button variant="outline" size="sm" @click="setStatus(thread.conversation.status === 'CLOSED' ? 'OPEN' : 'CLOSED')">{{ thread.conversation.status === "CLOSED" ? "重新打开" : "结束会话" }}</Button>
             <DropdownMenu>
               <DropdownMenuTrigger as-child>
                 <Button variant="ghost" size="icon" aria-label="更多操作"><MoreHorizontalIcon /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" class="w-56">
-                <DropdownMenuLabel class="flex items-center justify-between text-xs font-normal text-muted-foreground"><span>聊天记录操作</span><span>已选 {{ selectedIds.length }} 条</span></DropdownMenuLabel>
+                <DropdownMenuItem @select.prevent="selectMode ? exitSelectMode() : enterSelectMode()"><ListChecksIcon data-icon="inline-start" />{{ selectMode ? "退出选择模式" : "选择聊天记录" }}</DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem @select.prevent="toggleSelectAll">{{ selectedIds.length === (thread?.messages.length ?? 0) && thread?.messages.length ? "取消全选" : "全选当前会话" }}</DropdownMenuItem>
+                <DropdownMenuLabel class="flex items-center justify-between text-xs font-normal text-muted-foreground"><span>批量操作</span><span>已选 {{ selectedIds.length }} 条</span></DropdownMenuLabel>
+                <DropdownMenuItem :disabled="!selectMode" @select.prevent="toggleSelectAll">{{ selectedIds.length === (thread?.messages.length ?? 0) && thread?.messages.length ? "取消全选" : "全选当前会话" }}</DropdownMenuItem>
                 <DropdownMenuItem :disabled="!selectedIds.length || deleting" @select.prevent="deleteSelected"><Trash2Icon data-icon="inline-start" />删除选中{{ selectedIds.length ? `（${selectedIds.length}）` : "" }}</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem :disabled="deleting" @select.prevent="clearConversation"><EraserIcon data-icon="inline-start" />清空本会话记录</DropdownMenuItem>
@@ -66,7 +71,7 @@
             <p v-if="thread.hasMore" class="self-center rounded-full border px-2 py-0.5 text-[10px] text-muted-foreground">仅显示最近 200 条，更早的记录已折叠</p>
             <template v-for="(message, index) in thread.messages" :key="message.id">
               <p v-if="dayChanged(index)" class="self-center py-1 text-[10px] text-muted-foreground">{{ formatDay(message.createdAt) }}</p>
-              <div class="group flex max-w-full cursor-pointer items-end gap-2" :class="message.sender === 'AGENT' ? 'flex-row-reverse self-end' : 'self-start'" role="button" tabindex="0" :aria-pressed="selectedIds.includes(message.id)" @click="toggleSelect(message.id)" @keydown.enter.prevent="toggleSelect(message.id)" @keydown.space.prevent="toggleSelect(message.id)">
+              <div class="group flex max-w-full items-end gap-2" :class="[message.sender === 'AGENT' ? 'flex-row-reverse self-end' : 'self-start', selectMode ? 'cursor-pointer' : '']" :role="selectMode ? 'button' : undefined" :tabindex="selectMode ? 0 : undefined" :aria-pressed="selectMode ? selectedIds.includes(message.id) : undefined" @click="selectMode && toggleSelect(message.id)" @keydown.enter.prevent="selectMode && toggleSelect(message.id)" @keydown.space.prevent="selectMode && toggleSelect(message.id)">
                 <div class="flex max-w-[78%] flex-col gap-1" :class="message.sender === 'AGENT' ? 'items-end' : 'items-start'">
                   <div class="relative whitespace-pre-wrap rounded-lg px-3 py-2 text-sm leading-6" :class="[message.sender === 'AGENT' ? 'rounded-tr-sm bg-primary text-primary-foreground' : 'rounded-tl-sm bg-muted', selectedIds.includes(message.id) ? 'ring-2 ring-primary/60 ring-offset-1 ring-offset-background' : '']">
                     <CheckCircle2Icon v-if="selectedIds.includes(message.id)" class="absolute -left-1.5 -top-1.5 size-4 rounded-full bg-background text-primary" />
@@ -101,7 +106,7 @@
 
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
-import { CheckCheckIcon, CheckCircle2Icon, EraserIcon, MoreHorizontalIcon, RefreshCwIcon, SendIcon, SmileIcon, Trash2Icon } from "@lucide/vue";
+import { CheckCheckIcon, CheckCircle2Icon, EraserIcon, ListChecksIcon, MoreHorizontalIcon, RefreshCwIcon, SendIcon, SmileIcon, Trash2Icon } from "@lucide/vue";
 import AdminPageHeader from "@/components/admin/AdminPageHeader.vue";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -130,6 +135,9 @@ const conversations = ref<Conversation[]>([]);
 const selectedId = ref<number | null>(null);
 const thread = ref<Thread | null>(null);
 const selectedIds = ref<number[]>([]);
+const selectMode = ref(false);
+function enterSelectMode() { selectMode.value = true; }
+function exitSelectMode() { selectMode.value = false; selectedIds.value = []; }
 const draft = ref("");
 const sending = ref(false);
 const deleting = ref(false);
@@ -196,7 +204,7 @@ async function loadThread(silent = false) {
   } catch (cause) { if (!silent) error.value = userErrorMessage(cause); }
 }
 
-async function selectConversation(id: number) { selectedId.value = id; thread.value = null; selectedIds.value = []; await loadThread(); }
+async function selectConversation(id: number) { selectedId.value = id; thread.value = null; exitSelectMode(); await loadThread(); }
 
 async function send() {
   const content = draft.value.trim();
