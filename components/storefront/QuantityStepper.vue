@@ -50,7 +50,7 @@ function onBlur() { commit(current.value); }
   <div class="inline-flex select-none items-center gap-1.5" @selectstart.prevent @wheel.prevent>
     <button
       type="button"
-      class="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-input bg-background text-foreground shadow-xs transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:border-muted disabled:bg-muted/40 disabled:text-muted-foreground disabled:shadow-none disabled:hover:bg-muted/40 disabled:hover:text-muted-foreground"
+      class="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-input bg-background text-foreground shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:border-muted disabled:bg-muted/40 disabled:text-muted-foreground disabled:shadow-none"
       :disabled="atMin"
       aria-label="减少数量"
       title="减少一件"
@@ -75,7 +75,7 @@ function onBlur() { commit(current.value); }
 
     <button
       type="button"
-      class="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-input bg-background text-foreground shadow-xs transition-colors outline-none hover:border-primary/40 hover:bg-primary/10 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:border-muted disabled:bg-muted/40 disabled:text-muted-foreground disabled:shadow-none disabled:hover:border-muted disabled:hover:bg-muted/40 disabled:hover:text-muted-foreground"
+      class="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-input bg-background text-foreground shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:border-muted disabled:bg-muted/40 disabled:text-muted-foreground disabled:shadow-none"
       :disabled="atMax"
       :title="showMaxHint ? `已达上限 ${upper} 件` : '增加数量'"
       aria-label="增加数量"
