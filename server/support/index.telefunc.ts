@@ -10,6 +10,8 @@ export type SupportSettings = {
   avatarUrl: string | null;
   status: "ONLINE" | "BUSY" | "OFFLINE";
   welcomeMessage: string;
+  availabilityNote: string;
+  responseNote: string;
   faq: SupportFaq[];
   isEnabled: boolean;
 };
@@ -41,6 +43,8 @@ async function loadSettings(db: ReturnType<typeof requireAdmin>['db']): Promise<
       avatarUrl: record.avatarUrl,
       status: record.status,
       welcomeMessage: record.welcomeMessage,
+      availabilityNote: record.availabilityNote,
+      responseNote: record.responseNote,
       faq: parseFaq(record.faqJson),
       isEnabled: record.isEnabled,
     };
@@ -51,11 +55,13 @@ async function loadSettings(db: ReturnType<typeof requireAdmin>['db']): Promise<
     avatarUrl: null,
     status: "ONLINE",
     welcomeMessage: "你好，欢迎咨询。请描述你的问题，我们会尽快回复。",
+    availabilityNote: "每日 10:00–22:00 在线",
+    responseNote: "通常 5 分钟内回复",
     faqJson: "[]",
     isEnabled: true,
     updatedAt: new Date(),
   }).returning();
-  return { id: created.id, agentName: created.agentName, avatarUrl: created.avatarUrl, status: created.status, welcomeMessage: created.welcomeMessage, faq: [], isEnabled: created.isEnabled };
+  return { id: created.id, agentName: created.agentName, avatarUrl: created.avatarUrl, status: created.status, welcomeMessage: created.welcomeMessage, availabilityNote: created.availabilityNote, responseNote: created.responseNote, faq: [], isEnabled: created.isEnabled };
 }
 
 function normalizeContent(value: string) {
@@ -81,10 +87,12 @@ async function internalOnGetSupportPanel() {
   if (!settings.isEnabled) appError("SUPPORT_DISABLED");
   const conversation = await ensureConversation(db, user.id);
   const messages = await db.select().from(supportMessage).where(eq(supportMessage.conversationId, conversation.id)).orderBy(asc(supportMessage.id));
+  const unreadForAdmin = conversation.unreadForAdmin;
   if (conversation.unreadForUser > 0) await db.update(supportConversation).set({ unreadForUser: 0 }).where(eq(supportConversation.id, conversation.id));
   return {
-    settings: { agentName: settings.agentName, avatarUrl: settings.avatarUrl, status: settings.status, welcomeMessage: settings.welcomeMessage, faq: settings.faq },
+    settings: { agentName: settings.agentName, avatarUrl: settings.avatarUrl, status: settings.status, welcomeMessage: settings.welcomeMessage, availabilityNote: settings.availabilityNote, responseNote: settings.responseNote, faq: settings.faq },
     conversation: { id: conversation.id, status: conversation.status },
+    unreadForAdmin,
     messages: messages.map((item) => ({ id: item.id, sender: item.sender, content: item.content, createdAt: item.createdAt })),
   };
 }
@@ -110,8 +118,11 @@ async function internalOnPollSupportMessages(input: { afterId?: number }) {
   const messages = await db.select().from(supportMessage)
     .where(afterId > 0 ? and(eq(supportMessage.conversationId, conversation.id), gt(supportMessage.id, afterId)) : eq(supportMessage.conversationId, conversation.id))
     .orderBy(asc(supportMessage.id));
-  if (messages.length) await db.update(supportConversation).set({ unreadForUser: 0 }).where(eq(supportConversation.id, conversation.id));
-  return messages.map((item) => ({ id: item.id, sender: item.sender, content: item.content, createdAt: item.createdAt }));
+  if (messages.some((item) => item.sender === "AGENT")) await db.update(supportConversation).set({ unreadForUser: 0 }).where(eq(supportConversation.id, conversation.id));
+  return {
+    messages: messages.map((item) => ({ id: item.id, sender: item.sender, content: item.content, createdAt: item.createdAt })),
+    unreadForAdmin: messages.some((item) => item.sender === "USER") ? conversation.unreadForAdmin + messages.filter((item) => item.sender === "USER").length : conversation.unreadForAdmin,
+  };
 }
 
 async function internalOnCloseSupportConversation() {
@@ -125,14 +136,26 @@ async function internalOnCloseSupportConversation() {
 
 async function internalOnAdminListSupportConversations() {
   const { db } = requireAdmin();
-  const rows = await db.select().from(supportConversation).orderBy(desc(supportConversation.lastMessageAt), desc(supportConversation.id)).limit(200);
-  const users = await db.select({ id: user.id, name: user.name, email: user.email }).from(user);
-  const byId = new Map(users.map((item) => [item.id, item]));
+  const rows = await db
+    .select({
+      id: supportConversation.id,
+      userId: supportConversation.userId,
+      userName: user.name,
+      userEmail: user.email,
+      status: supportConversation.status,
+      lastMessagePreview: supportConversation.lastMessagePreview,
+      lastMessageAt: supportConversation.lastMessageAt,
+      unreadForAdmin: supportConversation.unreadForAdmin,
+    })
+    .from(supportConversation)
+    .leftJoin(user, eq(supportConversation.userId, user.id))
+    .orderBy(desc(supportConversation.lastMessageAt), desc(supportConversation.id))
+    .limit(100);
   return rows.map((row) => ({
     id: row.id,
     userId: row.userId,
-    userName: byId.get(row.userId)?.name ?? "已注销用户",
-    userEmail: byId.get(row.userId)?.email ?? "-",
+    userName: row.userName ?? "已注销用户",
+    userEmail: row.userEmail ?? "-",
     status: row.status,
     lastMessagePreview: row.lastMessagePreview,
     lastMessageAt: row.lastMessageAt,
@@ -148,7 +171,7 @@ async function internalOnAdminGetSupportThread(input: { conversationId: number }
   const [profile] = await db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, conversation.userId));
   if (conversation.unreadForAdmin > 0) await db.update(supportConversation).set({ unreadForAdmin: 0 }).where(eq(supportConversation.id, conversation.id));
   return {
-    conversation: { id: conversation.id, status: conversation.status, userId: conversation.userId },
+    conversation: { id: conversation.id, status: conversation.status, userId: conversation.userId, unreadForUser: conversation.unreadForUser },
     user: { name: profile?.name ?? "已注销用户", email: profile?.email ?? "-" },
     messages: messages.map((item) => ({ id: item.id, sender: item.sender, content: item.content, createdAt: item.createdAt })),
   };
@@ -177,15 +200,17 @@ async function internalOnGetSupportSettings() {
   return settings;
 }
 
-async function internalOnSaveSupportSettings(input: { agentName: string; avatarUrl?: string | null; status: "ONLINE" | "BUSY" | "OFFLINE"; welcomeMessage: string; isEnabled: boolean; faq: SupportFaq[] }) {
+async function internalOnSaveSupportSettings(input: { agentName: string; avatarUrl?: string | null; status: "ONLINE" | "BUSY" | "OFFLINE"; welcomeMessage: string; availabilityNote?: string; responseNote?: string; isEnabled: boolean; faq: SupportFaq[] }) {
   const { db } = requireAdmin();
   const agentName = (input?.agentName ?? "").trim().slice(0, 40) || "在线客服";
   const welcomeMessage = (input?.welcomeMessage ?? "").trim().slice(0, 500) || "你好，欢迎咨询。请描述你的问题，我们会尽快回复。";
+  const availabilityNote = (input?.availabilityNote ?? "").trim().slice(0, 100) || "每日 10:00–22:00 在线";
+  const responseNote = (input?.responseNote ?? "").trim().slice(0, 60) || "通常 5 分钟内回复";
   const status = input?.status === "BUSY" || input?.status === "OFFLINE" ? input.status : "ONLINE";
   const faq = (input?.faq ?? []).slice(0, 50).map((item) => ({ id: String(item.id || Math.random().toString(36).slice(2, 10)), question: String(item.question ?? "").trim().slice(0, 200), answer: String(item.answer ?? "").trim().slice(0, 2000) })).filter((item) => item.question && item.answer);
   const avatarUrl = (input?.avatarUrl ?? "").trim() || null;
   await loadSettings(db);
-  await db.update(supportConfig).set({ agentName, avatarUrl, status, welcomeMessage, faqJson: JSON.stringify(faq), isEnabled: Boolean(input?.isEnabled), updatedAt: new Date() }).where(eq(supportConfig.id, 1));
+  await db.update(supportConfig).set({ agentName, avatarUrl, status, welcomeMessage, availabilityNote, responseNote, faqJson: JSON.stringify(faq), isEnabled: Boolean(input?.isEnabled), updatedAt: new Date() }).where(eq(supportConfig.id, 1));
   return { ok: true };
 }
 

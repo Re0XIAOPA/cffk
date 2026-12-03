@@ -728,6 +728,8 @@ export const supportConfig = sqliteTable("supportConfig", {
   avatarUrl: text("avatarUrl"),
   status: text("status", { enum: ["ONLINE", "BUSY", "OFFLINE"] }).notNull().default("ONLINE"),
   welcomeMessage: text("welcomeMessage").notNull().default("你好，欢迎咨询。请描述你的问题，我们会尽快回复。"),
+  availabilityNote: text("availabilityNote").notNull().default("每日 10:00–22:00 在线"),
+  responseNote: text("responseNote").notNull().default("通常 5 分钟内回复"),
   faqJson: text("faqJson").notNull().default("[]"),
   isEnabled: integer("isEnabled", { mode: "boolean" }).notNull().default(true),
   updatedAt,
