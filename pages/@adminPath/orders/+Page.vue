@@ -29,7 +29,7 @@
       <template #cell-paymentProviderName="{ row }"><span class="text-sm">{{ row.paymentProviderNameSnapshot || row.paymentProvider }}<span v-if="row.paymentChannel" class="text-xs text-muted-foreground"> · {{ paymentChannelLabel(row.paymentChannel) }}</span></span></template>
       <template #cell-amount="{ row }">{{ row.amount }}</template>
       <template #cell-delivery="{ row }"><Badge :variant="row.deliveryStatus === 'FAILED' ? 'destructive' : row.deliveryStatus === 'DELIVERED' ? 'default' : 'secondary'">{{ deliveryLabel(row.deliveryStatus) }}</Badge></template>
-      <template #cell-status="{ row }"><Badge :variant="statusVariant(row.status)">{{ statusLabel(row.status) }}</Badge></template>
+      <template #cell-status="{ row }"><Badge :variant="statusVariant(row.status)" :class="statusClass(row.status)">{{ statusLabel(row.status) }}</Badge></template>
       <template #cell-createdAt="{ row }"><span class="whitespace-nowrap text-xs">{{ formatDate(row.createdAt) }}</span></template>
       <template #actions="{ row }"><div class="flex min-w-[22rem] justify-end gap-1"><Button variant="ghost" size="sm" @click="showDetail(row.id)">查看</Button><Button v-if="row.status === 'PENDING'" variant="ghost" size="sm" @click="closeOrder(row.id)">关闭</Button><Button v-if="row.paymentStatus === 'UNPAID'" variant="ghost" size="sm" :disabled="replenishingOrderId === row.id" @click="openReplenish(row)">{{ replenishingOrderId === row.id ? '补单中...' : '补单' }}</Button><Button v-if="row.paymentStatus === 'PAID' && row.deliveryStatus !== 'DELIVERED'" variant="ghost" size="sm" @click="row.deliveryType === 'SUPPLIER' ? retrySupplierOrder(row.id) : openDelivery(row.id)">{{ row.deliveryType === 'SUPPLIER' ? '重试供应商发货' : '处理发货' }}</Button></div></template>
       <template #pagination><Pagination :total="total" :page="page" :page-size="pageSize" :page-size-options="[10, 20, 50, 100]" @update:page="changePage" @update:page-size="changePageSize" /></template>
@@ -44,7 +44,7 @@
               <DialogDescription v-if="detail" class="mt-1 break-all font-mono text-xs">{{ detail.order.orderNo }}</DialogDescription>
             </div>
             <div v-if="detail" class="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
-              <Badge :variant="statusVariant(detail.order.status)">{{ statusLabel(detail.order.status) }}</Badge>
+              <Badge :variant="statusVariant(detail.order.status)" :class="statusClass(detail.order.status)">{{ statusLabel(detail.order.status) }}</Badge>
               <Badge :variant="detail.order.paymentStatus === 'PAID' ? 'secondary' : 'outline'">{{ paymentLabel(detail.order.paymentStatus) }}</Badge>
               <Badge :variant="detail.order.deliveryStatus === 'FAILED' ? 'destructive' : detail.order.deliveryStatus === 'DELIVERED' ? 'secondary' : 'outline'">{{ deliveryLabel(detail.order.deliveryStatus) }}</Badge>
             </div>
@@ -328,6 +328,15 @@ function formatDate(value: Date | string | number) { return formatDateInTimezone
 function paymentLabel(value: Order["paymentStatus"]) { return { UNPAID: "待支付", PAID: "已支付", FAILED: "支付失败" }[value]; }
 function statusLabel(value: Order["status"]) { return { PENDING: "待支付", PAID: "已支付", DELIVERED: "已完成", CLOSED: "已关闭", FAILED: "发货失败" }[value]; }
 function statusVariant(value: Order["status"]): "default" | "secondary" | "destructive" | "outline" { return value === "FAILED" ? "destructive" : value === "CLOSED" ? "outline" : value === "PENDING" ? "secondary" : "default"; }
+function statusClass(value: Order["status"]) {
+  return {
+    PENDING: "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    PAID: "border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-400",
+    DELIVERED: "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+    CLOSED: "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400",
+    FAILED: "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400",
+  }[value];
+}
 function deliveryLabel(value: Order["deliveryStatus"]) { return { NOT_DELIVERED: "未发货", DELIVERING: "发货中", DELIVERED: "已发货", FAILED: "发货失败" }[value]; }
 function paymentChannelLabel(value: string) { return ({ web: "网页/H5", wap: "H5", face_to_face: "当面付", alipay: "支付宝", wxpay: "微信", qqpay: "QQ 钱包" } as Record<string, string>)[value] ?? value; }
 function deliveryTypeLabel(value: unknown) {

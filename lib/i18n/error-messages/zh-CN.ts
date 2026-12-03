@@ -104,6 +104,9 @@ export const zhCNErrorMessages: Record<string, string> = {
   CARD_IMPORT_LIMIT_EXCEEDED: "单次最多导入 1,000 条卡密。",
 
   DISCOUNT_CODE_INVALID: "优惠券只能包含 2 至 64 位大写字母、数字、下划线或连字符。",
+  DISCOUNT_BATCH_COUNT_INVALID: "批量生成数量需在 1 到 200 之间。",
+  DISCOUNT_BATCH_LENGTH_INVALID: "兑换码随机部分长度需在 6 到 32 之间。",
+  DISCOUNT_BATCH_GENERATE_FAILED: "未能生成足够数量的唯一兑换码，请调整前缀或长度后重试。",
   DISCOUNT_CODE_CONFLICT: "该优惠券已存在。",
   DISCOUNT_PERCENT_INVALID: "百分比优惠必须在 1 至 100 之间。",
   DISCOUNT_VALUE_INVALID: "优惠数值必须为正整数。",

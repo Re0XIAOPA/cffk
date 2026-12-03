@@ -73,6 +73,49 @@ async function internalOnSaveDiscountCode(input: { id?: number; code: string; ty
   }
 }
 
+const GENERATE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function randomCode(length: number) {
+  let result = "";
+  for (let index = 0; index < length; index += 1) result += GENERATE_ALPHABET[Math.floor(Math.random() * GENERATE_ALPHABET.length)];
+  return result;
+}
+
+async function internalOnGenerateDiscountCodes(input: { count: number; length?: number; prefix?: string; type: DiscountType; value: string; maxUses?: number | null; expiresAt?: string | null; isActive?: boolean }) {
+  const { database, db } = requireAdmin();
+  const count = integer(input.count, "DISCOUNT_BATCH_COUNT", 1);
+  if (count > 200) appError("DISCOUNT_BATCH_COUNT_INVALID");
+  const length = integer(input.length ?? 12, "DISCOUNT_BATCH_LENGTH", 6);
+  if (length > 32) appError("DISCOUNT_BATCH_LENGTH_INVALID");
+  const prefix = (input.prefix ?? "").trim().toUpperCase();
+  if (prefix && !/^[A-Z0-9_-]{1,12}$/.test(prefix)) appError("DISCOUNT_CODE_INVALID");
+  const type: DiscountType = input.type === "PERCENT" ? "PERCENT" : "FIXED";
+  const amounts = discountAmountsToCents(type, input.value, null);
+  const value = amounts.value;
+  if (value === null || value < 1) appError("DISCOUNT_VALUE_INVALID");
+  if (type === "PERCENT" && value > 100) appError("DISCOUNT_PERCENT_INVALID");
+  const maxUses = input.maxUses === null || input.maxUses === undefined || input.maxUses === 0 ? 1 : integer(input.maxUses, "DISCOUNT_MAX_USES", 1);
+  let expiresAt: Date | null = null;
+  if (input.expiresAt?.trim()) {
+    try { expiresAt = dateTimeInTimezone(input.expiresAt, (await getSiteSettings(database)).timezone); } catch { appError("DISCOUNT_EXPIRES_AT_INVALID"); }
+  }
+  // 历史码（包括已停用的）一律保留在库里，生成时全部比对一次，避免重复。
+  const existing = new Set((await db.select({ code: discountCode.code }).from(discountCode)).map((item) => item.code));
+  const generated: string[] = [];
+  let guard = 0;
+  while (generated.length < count && guard < count * 40) {
+    guard += 1;
+    const candidate = `${prefix}${randomCode(length)}`.slice(0, 64);
+    if (candidate.length < 2 || existing.has(candidate)) continue;
+    existing.add(candidate);
+    generated.push(candidate);
+  }
+  if (generated.length !== count) appError("DISCOUNT_BATCH_GENERATE_FAILED");
+  const createdAt = new Date();
+  await db.insert(discountCode).values(generated.map((item) => ({ code: item, type, value, minAmount: null, maxUses, productIds: null, expiresAt, isActive: input.isActive ?? true, createdAt, updatedAt: createdAt })));
+  return { codes: generated };
+}
+
 async function internalOnSetDiscountCodeStatus(input: { id: number; isActive: boolean }) {
   const { db } = getAdminDb();
   const [record] = await db.update(discountCode).set({ isActive: input.isActive, updatedAt: new Date() }).where(eq(discountCode.id, input.id)).returning();
@@ -85,3 +128,4 @@ export const onGetDiscountProductOptions = telefuncAction(internalOnGetDiscountP
 export const onGetDiscountCurrency = telefuncAction(internalOnGetDiscountCurrency);
 export const onSaveDiscountCode = telefuncAction(internalOnSaveDiscountCode);
 export const onSetDiscountCodeStatus = telefuncAction(internalOnSetDiscountCodeStatus);
+export const onGenerateDiscountCodes = telefuncAction(internalOnGenerateDiscountCodes);

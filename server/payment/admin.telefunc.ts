@@ -25,6 +25,8 @@ export function rebasePaymentUrl(value: unknown, fallback: string, siteUrl: stri
 }
 
 export function mergePaymentUrls(provider: PaymentProviderKind, siteUrl: string | null | undefined, values: Record<string, unknown>, instanceKey?: string): Record<string, string> {
+  // 无网关渠道（兑换码支付）不产生任何回调/返回地址字段。
+  if (!getProviderDefinition(provider)?.fields.some((field) => field.key === "returnUrl")) return {};
   const defaults = getPaymentUrlDefaults(provider, siteUrl, instanceKey);
   const paths = getPaymentUrlPaths(provider, instanceKey);
   const hasNotifyUrl = getProviderDefinition(provider)?.fields.some((field) => field.key === "notifyUrl") ?? false;

@@ -11,11 +11,11 @@
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="min-w-44">
           <DropdownMenuItem v-for="contact in supportContacts" :key="`${contact.label}-${contact.href}`" as-child>
-            <a :href="contact.href" target="_blank" rel="noopener noreferrer">{{ contact.label }}</a>
+            <a :href="contact.href" v-bind="externalAttrs(contact.href)">{{ contact.label }}</a>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <a v-else-if="supportContacts[0]" :href="supportContacts[0].href" class="hover:text-foreground hover:underline" target="_blank" rel="noopener noreferrer">
+      <a v-else-if="supportContacts[0]" :href="supportContacts[0].href" class="hover:text-foreground hover:underline" v-bind="externalAttrs(supportContacts[0].href)">
         {{ supportContacts[0].label }}
       </a>
     </div>
@@ -58,4 +58,7 @@ const supportContacts = computed<SupportContact[]>(() => pickLocalizedText(site.
     return { label, href: address.includes(":") ? address : `mailto:${address}` };
   })
   .filter((contact): contact is SupportContact => contact !== null));
+function externalAttrs(href: string) {
+  return href.startsWith("/") ? {} : { target: "_blank", rel: "noopener noreferrer" };
+}
 </script>

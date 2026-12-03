@@ -104,6 +104,9 @@ export const zhTWErrorMessages: Record<string, string> = {
   CARD_IMPORT_LIMIT_EXCEEDED: "單次最多匯入 1,000 筆卡密。",
 
   DISCOUNT_CODE_INVALID: "優惠券只能包含 2 至 64 位大寫英文字母、數字、底線或連字號。",
+  DISCOUNT_BATCH_COUNT_INVALID: "批次產生數量需介於 1 到 200 之間。",
+  DISCOUNT_BATCH_LENGTH_INVALID: "兌換碼隨機部分長度需介於 6 到 32 之間。",
+  DISCOUNT_BATCH_GENERATE_FAILED: "無法產生足夠數量的唯一兌換碼，請調整前綴或長度後重試。",
   DISCOUNT_CODE_CONFLICT: "該優惠券已存在。",
   DISCOUNT_PERCENT_INVALID: "百分比優惠必須介於 1 至 100 之間。",
   DISCOUNT_VALUE_INVALID: "優惠數值必須為正整數。",

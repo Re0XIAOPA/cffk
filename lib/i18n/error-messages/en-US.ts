@@ -104,6 +104,9 @@ export const enUSErrorMessages: Record<string, string> = {
   CARD_IMPORT_LIMIT_EXCEEDED: "You can import at most 1,000 card keys at a time.",
 
   DISCOUNT_CODE_INVALID: "Discount codes must be 2 to 64 uppercase letters, digits, underscores, or hyphens.",
+  DISCOUNT_BATCH_COUNT_INVALID: "Batch size must be between 1 and 200.",
+  DISCOUNT_BATCH_LENGTH_INVALID: "The random part of a code must be between 6 and 32 characters.",
+  DISCOUNT_BATCH_GENERATE_FAILED: "Could not generate enough unique codes; adjust the prefix or length and retry.",
   DISCOUNT_CODE_CONFLICT: "That discount code already exists.",
   DISCOUNT_PERCENT_INVALID: "The discount percentage must be between 1 and 100.",
   DISCOUNT_VALUE_INVALID: "The discount value must be a positive integer.",

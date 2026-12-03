@@ -226,18 +226,12 @@ export function parseBepusdtConfig(json: string): BepusdtConfig {
 
 export type RedeemConfig = {
   schemaVersion: 1;
-  notifyUrl: string;
-  returnUrl: string;
 };
 
 export function parseRedeemConfig(json: string): RedeemConfig {
   const value = parseJsonObject(json, "Redeem");
   requireSchemaVersion(value, "schemaVersion");
-  return {
-    schemaVersion: 1,
-    notifyUrl: requirePaymentUrl(value.notifyUrl, "notifyUrl", true),
-    returnUrl: requirePaymentUrl(value.returnUrl, "returnUrl", true),
-  };
+  return { schemaVersion: 1 };
 }
 
 export function parseStripeConfig(json: string): StripeConfig {

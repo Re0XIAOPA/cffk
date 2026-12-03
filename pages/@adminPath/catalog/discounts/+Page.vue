@@ -12,7 +12,7 @@
           <Button size="sm" @click="search">查询</Button>
           <Button variant="outline" size="sm" @click="resetFilters">重置</Button>
         </div>
-        <div class="flex items-center gap-2"><Button variant="outline" size="sm" :disabled="loading" aria-label="刷新" title="刷新" @click="loadDiscounts"><RefreshCwIcon :class="loading ? 'animate-spin' : ''" />刷新</Button><Button size="sm" @click="openCreate"><PlusIcon />添加优惠券</Button></div>
+        <div class="flex items-center gap-2"><Button variant="outline" size="sm" :disabled="loading" aria-label="刷新" title="刷新" @click="loadDiscounts"><RefreshCwIcon :class="loading ? 'animate-spin' : ''" />刷新</Button><Button variant="outline" size="sm" @click="openBatch"><SparklesIcon />批量生成</Button><Button size="sm" @click="openCreate"><PlusIcon />添加优惠券</Button></div>
       </template>
       <template #cell-code="{ row }"><span class="font-mono font-medium">{{ row.code }}</span></template>
       <template #cell-rule="{ row }"><span>{{ ruleLabel(row) }}</span></template>
@@ -39,6 +39,34 @@
         </form>
       </DialogContent>
     </Dialog>
+
+    <Dialog v-model:open="batchOpen">
+      <DialogContent class="grid max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-xl grid-rows-[auto_minmax(0,1fr)] overflow-hidden p-0">
+        <DialogHeader class="border-b px-6 py-5 pr-8">
+          <DialogTitle class="text-lg font-semibold">批量生成兑换码</DialogTitle>
+          <DialogDescription>随机生成、自动去重（与库中所有历史码比对，含已停用的码）。生成后直接入库并启用；不需要的码请「停用」，不要删除，历史记录能持续防止重复。</DialogDescription>
+        </DialogHeader>
+        <form class="grid min-h-0 grid-rows-[minmax(0,1fr)_auto]" @submit.prevent="generateBatch">
+          <div class="min-h-0 overflow-y-auto px-6 py-5">
+            <div class="grid gap-4">
+              <label class="grid grid-cols-[10rem_minmax(0,1fr)] items-center gap-4 text-sm font-medium"><span>生成数量</span><Input v-model.number="batch.count" type="number" min="1" max="200" required /></label>
+              <label class="grid grid-cols-[10rem_minmax(0,1fr)] items-center gap-4 text-sm font-medium"><span>随机部分长度</span><Input v-model.number="batch.length" type="number" min="6" max="32" required /></label>
+              <label class="grid grid-cols-[10rem_minmax(0,1fr)] items-center gap-4 text-sm font-medium"><span>码前缀（可选）</span><Input v-model="batch.prefix" maxlength="12" placeholder="如 TS" /></label>
+              <label class="grid grid-cols-[10rem_minmax(0,1fr)] items-center gap-4 text-sm font-medium"><span>类型</span><Select v-model="batch.type"><SelectTrigger class="h-9"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="PERCENT">百分比减免</SelectItem><SelectItem value="FIXED">固定减免（CNY）</SelectItem></SelectContent></Select></label>
+              <label class="grid grid-cols-[10rem_minmax(0,1fr)] items-center gap-4 text-sm font-medium"><span>{{ batch.type === "FIXED" ? "优惠金额（CNY）" : "优惠百分比" }}</span><Input v-model="batch.value" class="w-28" inputmode="decimal" required /></label>
+              <label class="grid grid-cols-[10rem_minmax(0,1fr)] items-center gap-4 text-sm font-medium"><span>每个码使用上限</span><Input v-model.number="batch.maxUses" type="number" min="1" /></label>
+              <label class="grid grid-cols-[10rem_minmax(0,1fr)] items-center gap-4 text-sm font-medium"><span>过期时间（可选）</span><DatePicker v-model="batch.expiresAt" placeholder="长期有效" /></label>
+              <p class="rounded-md border bg-muted/30 p-3 text-xs leading-5 text-muted-foreground">示例：前缀 <span class="font-mono">TS</span> + 长度 12 → <span class="font-mono">TSXK7M4P9Q2R</span>。生成后可在列表里停用或编辑，不建议删除。</p>
+            </div>
+            <div v-if="batchCodes.length" class="mt-4 grid gap-2">
+              <div class="flex items-center justify-between"><span class="text-sm font-medium">已生成 {{ batchCodes.length }} 个兑换码</span><Button type="button" variant="outline" size="sm" @click="copyBatchCodes">全部复制</Button></div>
+              <pre class="max-h-48 overflow-auto rounded-md border bg-muted/30 p-3 font-mono text-xs leading-5">{{ batchCodes.join("\n") }}</pre>
+            </div>
+          </div>
+          <DialogFooter class="border-t bg-background px-6 py-4"><DialogClose as-child><Button type="button" variant="outline">关闭</Button></DialogClose><Button type="submit" :disabled="batchSaving">{{ batchSaving ? "生成中..." : "生成并入库" }}</Button></DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   </section>
 </template>
 
@@ -56,12 +84,12 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Combobox, ComboboxAnchor, ComboboxEmpty, ComboboxGroup, ComboboxInput, ComboboxItem, ComboboxList, ComboboxTrigger, ComboboxViewport } from "@/components/ui/combobox";
 import Pagination from "@/components/ui/pagination/Pagination.vue";
-import { CheckIcon, ChevronsUpDownIcon, PlusIcon, RefreshCwIcon } from "@lucide/vue";
+import { CheckIcon, ChevronsUpDownIcon, PlusIcon, RefreshCwIcon, SparklesIcon } from "@lucide/vue";
 import { formatDateInTimezone, formatDateTimeInputInTimezone, useSiteTimezone } from "@/lib/site-timezone";
 import { convertFromBaseMinor, formatMinor, type CurrencyCode } from "@/lib/money";
 import { parseAmountToCents } from "@/lib/payment-utils";
 import { runTelefunc, userErrorMessage } from "@/lib/telefunc-client";
-import { onGetDiscountCodes, onGetDiscountCurrency, onGetDiscountProductOptions, onSaveDiscountCode, onSetDiscountCodeStatus } from "@/server/discount/admin.telefunc";
+import { onGenerateDiscountCodes, onGetDiscountCodes, onGetDiscountCurrency, onGetDiscountProductOptions, onSaveDiscountCode, onSetDiscountCodeStatus } from "@/server/discount/admin.telefunc";
 
 type Discount = Awaited<ReturnType<typeof onGetDiscountCodes>>[number];
 type ProductOption = Awaited<ReturnType<typeof onGetDiscountProductOptions>>[number];
@@ -83,6 +111,10 @@ const statusFilter = ref<"ALL" | "ACTIVE" | "INACTIVE">("ALL");
 const currentPage = ref(1);
 const pageSize = ref(10);
 const form = reactive<Form>(emptyForm());
+const batchOpen = ref(false);
+const batchSaving = ref(false);
+const batchCodes = ref<string[]>([]);
+const batch = reactive({ count: 20, length: 12, prefix: "", type: "PERCENT" as "FIXED" | "PERCENT", value: "100", maxUses: 1, expiresAt: "" });
 const storeCurrency = ref<CurrencyCode>("CNY");
 const storeExchangeRate = ref(1);
 const filteredDiscounts = computed(() => {
@@ -92,9 +124,21 @@ const filteredDiscounts = computed(() => {
 const timezone = useSiteTimezone();
 const totalPages = computed(() => Math.max(1, Math.ceil(filteredDiscounts.value.length / pageSize.value)));
 const paginatedDiscounts = computed(() => filteredDiscounts.value.slice((currentPage.value - 1) * pageSize.value, currentPage.value * pageSize.value));
-function emptyForm(): Form { return { code: "", type: "FIXED", value: "1.00", minAmount: "", maxUses: 0, productIds: "", expiresAt: "", isActive: true }; }
+function emptyForm(): Form { return { id: undefined, code: "", type: "FIXED", value: "1.00", minAmount: "", maxUses: 0, productIds: "", expiresAt: "", isActive: true }; }
 function resetForm() { Object.assign(form, emptyForm()); selectedProducts.value = []; }
 function openCreate() { resetForm(); dialogOpen.value = true; }
+function openBatch() { batchCodes.value = []; batchOpen.value = true; }
+async function generateBatch() {
+  batchSaving.value = true; error.value = null; batchCodes.value = [];
+  try {
+    const result = await runTelefunc(() => onGenerateDiscountCodes({ count: batch.count, length: batch.length, prefix: batch.prefix, type: batch.type, value: batch.value, maxUses: batch.maxUses, expiresAt: batch.expiresAt || null }), { notifyError: false, successMessage: "兑换码已生成并入库。" });
+    batchCodes.value = result.codes;
+    await loadDiscounts();
+  } catch (cause) { error.value = userErrorMessage(cause); } finally { batchSaving.value = false; }
+}
+async function copyBatchCodes() {
+  try { await navigator.clipboard.writeText(batchCodes.value.join("\n")); } catch { /* 剪贴板不可用时忽略 */ }
+}
 function search() { query.value = draftQuery.value; statusFilter.value = draftStatusFilter.value; currentPage.value = 1; }
 function resetFilters() { draftQuery.value = ""; draftStatusFilter.value = "ALL"; search(); }
 watch(pageSize, () => { currentPage.value = 1; });

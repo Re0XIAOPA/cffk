@@ -124,8 +124,8 @@ export const paymentProviderDefinitions: Record<PaymentProviderKind, ProviderDef
   },
   REDEEM: {
     provider: "REDEEM", title: "兑换码支付", schemaVersion: 1,
-    fields: [{ ...common.notifyUrl, required: false }, { ...common.returnUrl, required: false }],
-    defaults: { schemaVersion: 1, notifyUrl: "", returnUrl: "" },
+    fields: [],
+    defaults: { schemaVersion: 1 },
     parseConfig: parseRedeemConfig, getChannels: () => [], createAdapter: (config) => createProviderAdapter("REDEEM", config), callbackResponse: "text",
     supportedCurrencies: ["CNY"],
   },
