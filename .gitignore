@@ -157,3 +157,9 @@ bugs.md
 
 # Local database backups
 /backups/
+
+# local helper scripts
+*.log
+apply_*.py
+edit*.py
+ledger.py

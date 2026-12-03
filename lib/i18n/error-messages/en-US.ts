@@ -104,6 +104,11 @@ export const enUSErrorMessages: Record<string, string> = {
   CARD_IMPORT_LIMIT_EXCEEDED: "You can import at most 1,000 card keys at a time.",
 
   DISCOUNT_CODE_INVALID: "Discount codes must be 2 to 64 uppercase letters, digits, underscores, or hyphens.",
+  SUPPORT_DISABLED: "Live support is currently unavailable.",
+  SUPPORT_MESSAGE_EMPTY: "Message cannot be empty.",
+  SUPPORT_MESSAGE_TOO_LONG: "A message cannot exceed 2000 characters.",
+  SUPPORT_MESSAGE_TOO_FAST: "You are sending too fast. Please try again shortly.",
+  SUPPORT_CONVERSATION_NOT_FOUND: "That conversation does not exist.",
   DISCOUNT_BATCH_COUNT_INVALID: "Batch size must be between 1 and 200.",
   DISCOUNT_BATCH_LENGTH_INVALID: "The random part of a code must be between 6 and 32 characters.",
   DISCOUNT_BATCH_GENERATE_FAILED: "Could not generate enough unique codes; adjust the prefix or length and retry.",

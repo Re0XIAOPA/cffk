@@ -174,6 +174,18 @@ export const adminPages = {
     description: "管理站点安全配置。",
   },
 
+  supportChat: {
+    title: "在线对话",
+    path: "/support/chat",
+    pageTitle: "在线客服对话",
+    description: "查看已注册用户的咨询会话，并以客服身份回复。",
+  },
+  supportConfig: {
+    title: "客服配置",
+    path: "/support/config",
+    pageTitle: "客服配置",
+    description: "设置客服名称、头像、在线状态、欢迎语与常见问题。",
+  },
   tasks: {
     title: "定时任务",
     path: "/system/tasks",
@@ -194,6 +206,10 @@ export const adminNavigation = {
     items: [adminPages.supplierAccounts, adminPages.supplierProducts, adminPages.supplierOrders],
   },
   users: adminPages.users,
+  support: {
+    title: "客服管理",
+    items: [adminPages.supportChat, adminPages.supportConfig],
+  },
   push: {
     title: "推送管理",
     items: [
@@ -215,6 +231,7 @@ export const adminNavigation = {
 const navigationGroups: readonly AdminNavigationGroup[] = [
   adminNavigation.product,
   adminNavigation.suppliers,
+  adminNavigation.support,
   adminNavigation.push,
   adminNavigation.system,
 ];

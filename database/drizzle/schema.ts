@@ -694,6 +694,45 @@ export const media = sqliteTable(
   (table) => [uniqueIndex("media_fileKey_unique").on(table.fileKey), index("media_mimeType_idx").on(table.mimeType), index("media_path_idx").on(table.path), index("media_uploadedAt_id_idx").on(table.uploadedAt, table.id)],
 );
 
+export const supportConversation = sqliteTable(
+  "supportConversation",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: text("userId").notNull(),
+    status: text("status", { enum: ["OPEN", "CLOSED"] }).notNull().default("OPEN"),
+    lastMessagePreview: text("lastMessagePreview"),
+    lastMessageAt: integer("lastMessageAt", { mode: "timestamp_ms" }),
+    unreadForUser: integer("unreadForUser").notNull().default(0),
+    unreadForAdmin: integer("unreadForAdmin").notNull().default(0),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [uniqueIndex("supportConversation_userId_unique").on(table.userId), index("supportConversation_lastMessageAt_idx").on(table.lastMessageAt)],
+);
+
+export const supportMessage = sqliteTable(
+  "supportMessage",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    conversationId: integer("conversationId").notNull().references(() => supportConversation.id),
+    sender: text("sender", { enum: ["USER", "AGENT", "SYSTEM"] }).notNull(),
+    content: text("content").notNull(),
+    createdAt,
+  },
+  (table) => [index("supportMessage_conversationId_id_idx").on(table.conversationId, table.id)],
+);
+
+export const supportConfig = sqliteTable("supportConfig", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  agentName: text("agentName").notNull().default("在线客服"),
+  avatarUrl: text("avatarUrl"),
+  status: text("status", { enum: ["ONLINE", "BUSY", "OFFLINE"] }).notNull().default("ONLINE"),
+  welcomeMessage: text("welcomeMessage").notNull().default("你好，欢迎咨询。请描述你的问题，我们会尽快回复。"),
+  faqJson: text("faqJson").notNull().default("[]"),
+  isEnabled: integer("isEnabled", { mode: "boolean" }).notNull().default(true),
+  updatedAt,
+});
+
 export const schema = {
   user,
   session,
@@ -731,4 +770,7 @@ export const schema = {
 
   s3Config,
   media,
+  supportConversation,
+  supportMessage,
+  supportConfig,
 };

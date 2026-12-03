@@ -92,6 +92,15 @@
             <SidebarMenuItem>
               <Collapsible default-open class="group/collapsible">
                 <CollapsibleTrigger as-child>
+                  <SidebarMenuButton :is-active="isGroupActive(adminNavigation.support)"><HeadsetIcon /><span>{{ adminNavigation.support.title }}</span><ChevronRightIcon class="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" /></SidebarMenuButton>
+                </CollapsibleTrigger>
+                <CollapsibleContent><SidebarMenuSub><SidebarMenuSubItem v-for="item in adminNavigation.support.items" :key="item.title"><SidebarMenuSubButton as-child :is-active="isItemActive(item)"><a :href="basePath + item.path"><span>{{ item.title }}</span></a></SidebarMenuSubButton></SidebarMenuSubItem></SidebarMenuSub></CollapsibleContent>
+              </Collapsible>
+            </SidebarMenuItem>
+
+            <SidebarMenuItem>
+              <Collapsible default-open class="group/collapsible">
+                <CollapsibleTrigger as-child>
                   <SidebarMenuButton :is-active="isGroupActive(adminNavigation.push)">
                     <BellIcon />
                     <span>{{ adminNavigation.push.title }}</span>
@@ -179,7 +188,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { authClient } from "@/lib/auth-client";
 import { adminNavigation, adminPages, isAdminNavigationItemActive, type AdminNavigationGroup, type AdminNavigationItem } from "@/lib/admin-navigation";
-import { BellIcon, ChevronRightIcon, ChevronUpIcon, ChevronsUpDownIcon, ClipboardListIcon, ExternalLinkIcon, InfoIcon, KeyRoundIcon, LayoutDashboardIcon, LogOutIcon, PackageIcon, SettingsIcon, UserRoundCogIcon, UsersIcon } from "@lucide/vue";
+import { BellIcon, ChevronRightIcon, ChevronUpIcon, ChevronsUpDownIcon, ClipboardListIcon, ExternalLinkIcon, HeadsetIcon, InfoIcon, KeyRoundIcon, LayoutDashboardIcon, LogOutIcon, PackageIcon, SettingsIcon, UserRoundCogIcon, UsersIcon } from "@lucide/vue";
 import logoUrl from "@/assets/logo.svg?url";
 import { navigate } from "vike/client/router";
 import { computed, ref } from "vue";
