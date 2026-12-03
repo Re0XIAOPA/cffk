@@ -704,6 +704,7 @@ export const supportConversation = sqliteTable(
     lastMessageAt: integer("lastMessageAt", { mode: "timestamp_ms" }),
     unreadForUser: integer("unreadForUser").notNull().default(0),
     unreadForAdmin: integer("unreadForAdmin").notNull().default(0),
+    pinned: integer("pinned").notNull().default(0),
     createdAt,
     updatedAt,
   },

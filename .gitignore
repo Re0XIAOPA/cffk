@@ -163,3 +163,8 @@ bugs.md
 apply_*.py
 edit*.py
 ledger.py
+
+dbg.cjs
+mig.py
+edit*.py
+build*.log

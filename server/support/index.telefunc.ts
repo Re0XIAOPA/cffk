@@ -19,6 +19,7 @@ export type SupportSettings = {
 
 const USER_MESSAGE_WINDOW = 100;
 const ADMIN_MESSAGE_WINDOW = 200;
+const ADMIN_USER_WINDOW = 300;
 
 function parseFaq(json: string): SupportFaq[] {
   try {
@@ -126,7 +127,7 @@ async function loadMessages(db: Db, conversationId: number, window: number) {
     .limit(window + 1);
   const hasMore = rows.length > window;
   const page = (hasMore ? rows.slice(0, window) : rows).reverse();
-  return { hasMore, list: page.map((item) => ({ id: item.id, sender: item.sender, content: item.content, createdAt: item.createdAt })) };
+  return { hasMore, list: page.map((item) => ({ id: item.id, sender: item.sender, content: item.content, createdAt: item.createdAt, conversationId: item.conversationId })) };
 }
 
 function publicSettings(settings: SupportSettings) {
@@ -174,6 +175,16 @@ async function internalOnStartSupportConversation() {
   return internalOnGetSupportPanel();
 }
 
+/** 用户主动结束当前会话 */
+async function internalOnCloseSupportConversation() {
+  const { db, user } = requireUser();
+  const { conversation } = await resolveConversation(db, user.id, 0);
+  if (conversation.status === "OPEN") {
+    await db.update(supportConversation).set({ status: "CLOSED", updatedAt: new Date() }).where(eq(supportConversation.id, conversation.id));
+  }
+  return { status: "CLOSED" as const };
+}
+
 async function internalOnSendSupportMessage(input: { content: string }) {
   const { db, user } = requireUser();
   const settings = await loadSettings(db);
@@ -208,6 +219,7 @@ async function internalOnPollSupportMessages(input: { afterId?: number }) {
 
 /* ---------------- 后台 ---------------- */
 
+/** 会话列表按「用户」聚合：同一用户的多轮会话只占一行，置顶优先、按最后消息时间倒序 */
 async function internalOnAdminListSupportConversations() {
   const { db } = requireAdmin();
   const rows = await db
@@ -221,54 +233,150 @@ async function internalOnAdminListSupportConversations() {
       lastMessageAt: supportConversation.lastMessageAt,
       createdAt: supportConversation.createdAt,
       unreadForAdmin: supportConversation.unreadForAdmin,
+      pinned: supportConversation.pinned,
     })
     .from(supportConversation)
     .leftJoin(user, eq(supportConversation.userId, user.id))
     .orderBy(desc(supportConversation.createdAt), desc(supportConversation.id))
-    .limit(200);
-  return rows.map((row) => ({
-    id: row.id,
-    userId: row.userId,
-    userName: row.userName ?? "已注销用户",
-    userEmail: row.userEmail ?? "-",
-    status: row.status,
-    lastMessagePreview: row.lastMessagePreview,
-    lastMessageAt: row.lastMessageAt,
-    createdAt: row.createdAt,
-    unreadForAdmin: row.unreadForAdmin,
-  }));
+    .limit(500);
+
+  type Row = (typeof rows)[number];
+  const grouped = new Map<string, Row[]>();
+  for (const row of rows) {
+    const list = grouped.get(row.userId);
+    if (list) list.push(row);
+    else grouped.set(row.userId, [row]);
+  }
+  const result = [...grouped.values()].map((items) => {
+    const latest = items[0];
+    const pinned = items.some((item) => item.pinned === 1);
+    const lastMessageAt = items.reduce<number | null>((max, item) => {
+      const value = item.lastMessageAt ? new Date(item.lastMessageAt).getTime() : null;
+      if (value === null) return max;
+      return max === null || value > max ? value : max;
+    }, null);
+    const preview = items.find((item) => item.lastMessagePreview)?.lastMessagePreview ?? null;
+    return {
+      userId: latest.userId,
+      userName: latest.userName ?? "已注销用户",
+      userEmail: latest.userEmail ?? "-",
+      conversationId: latest.id,
+      conversationIds: items.map((item) => item.id),
+      conversationCount: items.length,
+      status: latest.status,
+      lastMessagePreview: preview,
+      lastMessageAt: lastMessageAt === null ? null : new Date(lastMessageAt),
+      createdAt: latest.createdAt,
+      unreadForAdmin: items.reduce((sum, item) => sum + item.unreadForAdmin, 0),
+      pinned,
+    };
+  });
+  return result.sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    const at = a.lastMessageAt ? new Date(a.lastMessageAt).getTime() : new Date(a.createdAt).getTime();
+    const bt = b.lastMessageAt ? new Date(b.lastMessageAt).getTime() : new Date(b.createdAt).getTime();
+    return bt - at;
+  });
 }
 
-async function internalOnAdminGetSupportThread(input: { conversationId: number }) {
+/** 取某个用户跨全部会话的聊天记录（按时间合并，带会话分隔信息） */
+async function internalOnAdminGetSupportUserThread(input: { userId: string }) {
   const { db } = requireAdmin();
-  const [conversation] = await db.select().from(supportConversation).where(eq(supportConversation.id, Number(input?.conversationId)));
-  if (!conversation) appError("SUPPORT_CONVERSATION_NOT_FOUND");
-  const { list, hasMore } = await loadMessages(db, conversation.id, ADMIN_MESSAGE_WINDOW);
-  const [profile] = await db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, conversation.userId));
-  if (conversation.unreadForAdmin > 0) await db.update(supportConversation).set({ unreadForAdmin: 0 }).where(eq(supportConversation.id, conversation.id));
+  const userId = String(input?.userId ?? "").trim();
+  if (!userId) appError("SUPPORT_CONVERSATION_NOT_FOUND");
+  const conversations = await db
+    .select()
+    .from(supportConversation)
+    .where(eq(supportConversation.userId, userId))
+    .orderBy(asc(supportConversation.createdAt), asc(supportConversation.id));
+  if (!conversations.length) appError("SUPPORT_CONVERSATION_NOT_FOUND");
+
+  const perConversation = Math.max(20, Math.floor(ADMIN_USER_WINDOW / conversations.length));
+  const messages: { id: number; sender: "USER" | "AGENT" | "SYSTEM"; content: string; createdAt: Date; conversationId: number }[] = [];
+  for (const conversation of conversations) {
+    const { list } = await loadMessages(db, conversation.id, perConversation);
+    for (const item of list) messages.push({ id: item.id, sender: item.sender as "USER" | "AGENT" | "SYSTEM", content: item.content, createdAt: new Date(item.createdAt), conversationId: conversation.id });
+  }
+  messages.sort((a, b) => a.id - b.id);
+
+  const [profile] = await db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, userId));
+  for (const conversation of conversations) {
+    if (conversation.unreadForAdmin > 0) await db.update(supportConversation).set({ unreadForAdmin: 0 }).where(eq(supportConversation.id, conversation.id));
+  }
+
+  const latest = conversations[conversations.length - 1];
   return {
-    conversation: { id: conversation.id, status: conversation.status, userId: conversation.userId, unreadForUser: conversation.unreadForUser, createdAt: conversation.createdAt },
-    user: { name: profile?.name ?? "已注销用户", email: profile?.email ?? "-" },
-    messages: list,
-    hasMore,
+    user: { id: userId, name: profile?.name ?? "已注销用户", email: profile?.email ?? "-" },
+    conversations: conversations.map((item) => ({ id: item.id, status: item.status, createdAt: item.createdAt, pinned: item.pinned })),
+    conversationUnread: Object.fromEntries(conversations.map((item) => [item.id, item.unreadForUser])),
+    latestConversationId: latest.id,
+    latestStatus: latest.status,
+    messages,
+    hasMore: messages.length >= ADMIN_USER_WINDOW,
   };
 }
 
-async function internalOnAdminReplySupport(input: { conversationId: number; content: string }) {
+async function internalOnAdminReplySupport(input: { userId: string; content: string }) {
   const { db } = requireAdmin();
   const content = normalizeContent(input?.content);
-  const [conversation] = await db.select().from(supportConversation).where(eq(supportConversation.id, Number(input?.conversationId)));
+  const userId = String(input?.userId ?? "").trim();
+  const [conversation] = await db
+    .select()
+    .from(supportConversation)
+    .where(eq(supportConversation.userId, userId))
+    .orderBy(desc(supportConversation.createdAt), desc(supportConversation.id))
+    .limit(1);
   if (!conversation) appError("SUPPORT_CONVERSATION_NOT_FOUND");
   const now = new Date();
   const [created] = await db.insert(supportMessage).values({ conversationId: conversation.id, sender: "AGENT", content, createdAt: now }).returning();
   await db.update(supportConversation).set({ status: "OPEN", lastMessagePreview: content.slice(0, 120), lastMessageAt: now, unreadForUser: conversation.unreadForUser + 1, updatedAt: now }).where(eq(supportConversation.id, conversation.id));
-  return { id: created.id, sender: "AGENT", content, createdAt: created.createdAt };
+  return { id: created.id, sender: "AGENT", content, createdAt: created.createdAt, conversationId: conversation.id };
 }
 
-async function internalOnAdminSetSupportStatus(input: { conversationId: number; status: "OPEN" | "CLOSED" }) {
+async function internalOnAdminSetSupportStatus(input: { userId: string; status: "OPEN" | "CLOSED" }) {
   const { db } = requireAdmin();
-  await db.update(supportConversation).set({ status: input.status === "CLOSED" ? "CLOSED" : "OPEN", updatedAt: new Date() }).where(eq(supportConversation.id, Number(input?.conversationId)));
+  const userId = String(input?.userId ?? "").trim();
+  const [conversation] = await db
+    .select()
+    .from(supportConversation)
+    .where(eq(supportConversation.userId, userId))
+    .orderBy(desc(supportConversation.createdAt), desc(supportConversation.id))
+    .limit(1);
+  if (!conversation) appError("SUPPORT_CONVERSATION_NOT_FOUND");
+  await db.update(supportConversation).set({ status: input.status === "CLOSED" ? "CLOSED" : "OPEN", updatedAt: new Date() }).where(eq(supportConversation.id, conversation.id));
   return { ok: true };
+}
+
+/** 置顶 / 取消置顶（置顶标记落在该用户最新会话上，列表按用户聚合显示） */
+async function internalOnAdminSetSupportPinned(input: { userId: string; pinned: boolean }) {
+  const { db } = requireAdmin();
+  const userId = String(input?.userId ?? "").trim();
+  const rows = await db.select({ id: supportConversation.id }).from(supportConversation).where(eq(supportConversation.userId, userId));
+  if (!rows.length) appError("SUPPORT_CONVERSATION_NOT_FOUND");
+  await db.update(supportConversation).set({ pinned: input?.pinned ? 1 : 0 }).where(eq(supportConversation.userId, userId));
+  return { ok: true };
+}
+
+/** 标记已读 / 标记未读（列表红点与未读数） */
+async function internalOnAdminSetSupportUnread(input: { userId: string; unread: boolean }) {
+  const { db } = requireAdmin();
+  const userId = String(input?.userId ?? "").trim();
+  const rows = await db.select({ id: supportConversation.id }).from(supportConversation).where(eq(supportConversation.userId, userId));
+  if (!rows.length) appError("SUPPORT_CONVERSATION_NOT_FOUND");
+  await db.update(supportConversation).set({ unreadForAdmin: input?.unread ? 1 : 0 }).where(eq(supportConversation.userId, userId));
+  return { ok: true };
+}
+
+/** 删除该用户的全部会话与聊天记录 */
+async function internalOnAdminDeleteSupportUserThread(input: { userId: string }) {
+  const { db } = requireAdmin();
+  const userId = String(input?.userId ?? "").trim();
+  const rows = await db.select({ id: supportConversation.id }).from(supportConversation).where(eq(supportConversation.userId, userId));
+  if (!rows.length) return { deleted: 0 };
+  const ids = rows.map((row) => row.id);
+  await db.delete(supportMessage).where(inArray(supportMessage.conversationId, ids));
+  await db.delete(supportConversation).where(eq(supportConversation.userId, userId));
+  return { deleted: ids.length };
 }
 
 async function refreshConversationMeta(db: Db, conversationId: number) {
@@ -330,12 +438,16 @@ async function internalOnSaveSupportSettings(input: { agentName: string; avatarU
 
 export const onGetSupportPanel = telefuncAction(internalOnGetSupportPanel);
 export const onStartSupportConversation = telefuncAction(internalOnStartSupportConversation);
+export const onCloseSupportConversation = telefuncAction(internalOnCloseSupportConversation);
 export const onSendSupportMessage = telefuncAction(internalOnSendSupportMessage);
 export const onPollSupportMessages = telefuncAction(internalOnPollSupportMessages);
 export const onAdminListSupportConversations = telefuncAction(internalOnAdminListSupportConversations);
-export const onAdminGetSupportThread = telefuncAction(internalOnAdminGetSupportThread);
+export const onAdminGetSupportUserThread = telefuncAction(internalOnAdminGetSupportUserThread);
 export const onAdminReplySupport = telefuncAction(internalOnAdminReplySupport);
 export const onAdminSetSupportStatus = telefuncAction(internalOnAdminSetSupportStatus);
+export const onAdminSetSupportPinned = telefuncAction(internalOnAdminSetSupportPinned);
+export const onAdminSetSupportUnread = telefuncAction(internalOnAdminSetSupportUnread);
+export const onAdminDeleteSupportUserThread = telefuncAction(internalOnAdminDeleteSupportUserThread);
 export const onAdminDeleteSupportMessages = telefuncAction(internalOnAdminDeleteSupportMessages);
 export const onAdminClearSupportConversation = telefuncAction(internalOnAdminClearSupportConversation);
 export const onAdminClearAllSupportMessages = telefuncAction(internalOnAdminClearAllSupportMessages);

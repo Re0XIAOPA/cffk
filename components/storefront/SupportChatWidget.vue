@@ -9,6 +9,7 @@
             <p class="truncate text-sm font-semibold">{{ settings?.agentName ?? "在线客服" }}</p>
             <p class="flex items-center gap-1.5 text-xs text-muted-foreground"><span class="size-1.5 shrink-0 rounded-full" :class="statusDotClass" />{{ statusLabel }}</p>
           </div>
+          <Button v-if="!closed" variant="ghost" size="sm" class="h-7 px-2 text-[11px] text-muted-foreground" :disabled="ending" @click="endConversation">{{ ending ? "结束中…" : "结束对话" }}</Button>
           <Button variant="ghost" size="icon" aria-label="收起" @click="close"><XIcon /></Button>
         </div>
         <p v-if="settings" class="mt-2 rounded-md bg-muted/60 px-2.5 py-1.5 text-[11px] leading-4 text-muted-foreground">
@@ -25,14 +26,14 @@
         </template>
         <template v-else>
           <div v-if="hasMore" class="self-center rounded-full border px-2 py-0.5 text-[10px] text-muted-foreground">仅显示最近 {{ messageWindow }} 条消息</div>
-          <div class="max-w-[85%] self-start rounded-lg rounded-tl-sm bg-muted px-3 py-2 text-sm leading-6">{{ settings?.welcomeMessage }}</div>
-          <div v-if="faq.length && !messages.length" class="grid gap-2">
-            <p class="text-xs text-muted-foreground">你可能想问：</p>
-            <button v-for="item in faq" :key="item.id" type="button" class="w-full cursor-pointer rounded-md border px-3 py-2 text-left text-xs leading-5 hover:bg-accent" @click="pickFaq(item)">{{ item.question }}</button>
+          <div class="max-w-[17rem] self-start rounded-lg rounded-tl-sm bg-muted px-3 py-2 text-sm leading-6">{{ settings?.welcomeMessage }}</div>
+          <div v-if="faq.length && !closed" class="grid gap-1.5 rounded-lg border bg-muted/30 p-2">
+            <p class="px-1 text-[11px] text-muted-foreground">常见问题（点选即可查看答案）</p>
+            <button v-for="item in faq" :key="item.id" type="button" class="w-full cursor-pointer rounded-md border bg-background px-2.5 py-1.5 text-left text-xs leading-5 hover:bg-accent" @click="pickFaq(item)">{{ item.question }}</button>
           </div>
-          <div v-for="message in messages" :key="message.id" class="flex max-w-[85%] flex-col gap-1" :class="message.sender === 'USER' ? 'self-end items-end' : 'self-start items-start'">
+          <div v-for="message in messages" :key="message.id" class="flex max-w-[17rem] flex-col gap-1" :class="message.sender === 'USER' ? 'self-end items-end' : 'self-start items-start'">
             <div class="whitespace-pre-wrap rounded-lg px-3 py-2 text-sm leading-6" :class="message.sender === 'USER' ? 'rounded-tr-sm bg-primary text-primary-foreground' : message.sender === 'SYSTEM' ? 'rounded-tl-sm border border-dashed bg-background text-muted-foreground' : 'rounded-tl-sm bg-muted'">{{ message.content }}</div>
-            <p class="flex items-center gap-1 text-[10px] text-muted-foreground">
+            <p class="flex items-center gap-1 whitespace-nowrap text-[10px] text-muted-foreground">
               <span>{{ formatTime(message.createdAt) }}</span>
               <span v-if="message.sender === 'USER'" class="flex items-center gap-1"><CheckCheckIcon :size="11" :class="isRead(message) ? 'text-emerald-500' : 'opacity-50'" />{{ isRead(message) ? "已读" : "未读" }}</span>
             </p>
@@ -69,7 +70,7 @@ import { CheckCheckIcon, HeadsetIcon, SendIcon, SmileIcon, XIcon } from "@lucide
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { runTelefunc } from "@/lib/telefunc-client";
-import { onGetSupportPanel, onPollSupportMessages, onSendSupportMessage, onStartSupportConversation, type SupportFaq } from "@/server/support/index.telefunc";
+import { onCloseSupportConversation, onGetSupportPanel, onPollSupportMessages, onSendSupportMessage, onStartSupportConversation, type SupportFaq } from "@/server/support/index.telefunc";
 
 type Message = { id: number; sender: "USER" | "AGENT" | "SYSTEM"; content: string; createdAt: Date | string | number };
 type Panel = Awaited<ReturnType<typeof onGetSupportPanel>>;
@@ -85,6 +86,7 @@ const open = ref(false);
 const loaded = ref(false);
 const sending = ref(false);
 const starting = ref(false);
+const ending = ref(false);
 const emojiOpen = ref(false);
 const draft = ref("");
 const messages = ref<Message[]>([]);
@@ -170,6 +172,17 @@ async function send() {
     draft.value = "";
     scrollToBottom();
   } catch { /* runTelefunc 已提示 */ } finally { sending.value = false; }
+}
+
+async function endConversation() {
+  if (ending.value || closed.value) return;
+  if (!window.confirm("确定结束当前会话？结束后可随时开始新对话。")) return;
+  ending.value = true;
+  try {
+    await runTelefunc(() => onCloseSupportConversation(), { notifyError: true, successMessage: "会话已结束。" });
+    conversationStatus.value = "CLOSED";
+    stopPolling();
+  } catch { /* runTelefunc 已提示 */ } finally { ending.value = false; }
 }
 
 async function startNew() {
