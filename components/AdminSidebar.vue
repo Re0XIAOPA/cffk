@@ -199,7 +199,10 @@ const basePath = computed(() => `/${pageContext.routeParams.adminPath}`);
 const currentUser = computed(() => pageContext.user ?? null);
 const currentUserName = computed(() => currentUser.value?.name?.trim() || currentUser.value?.email || "管理员");
 const currentUserEmail = computed(() => currentUser.value?.email || "当前登录账号");
-const userInitials = computed(() => currentUserName.value.slice(0, 2).toUpperCase());
+const userInitials = computed(() => {
+  const first = Array.from(currentUserName.value.trim())[0] ?? "?";
+  return /[a-z]/i.test(first) ? first.toUpperCase() : first;
+});
 // eslint-disable-next-line no-undef
 const appVersion = __APP_VERSION__;
 const updateStatus = ref("检查更新");

@@ -28,7 +28,7 @@
                   <span class="ml-auto shrink-0">
                     <span class="rounded border px-1 text-[10px]" :class="statusClass(item.status)">{{ statusText(item.status) }}</span>
                   </span>
-                  <span class="shrink-0">{{ item.conversationCount }} 段 · #{{ item.conversationId }}</span>
+                  <span class="shrink-0">#{{ item.conversationId }}</span>
                 </span>
               </span>
             </button>
@@ -55,7 +55,7 @@
             <span class="text-sm font-medium">{{ thread.user.name }}</span>
             <span class="text-xs text-muted-foreground">{{ thread.user.email }}</span>
             <span class="rounded border px-1.5 py-0.5 text-[10px]" :class="statusClass(thread.latestStatus)">{{ statusText(thread.latestStatus) }}</span>
-            <span class="text-[10px] text-muted-foreground">{{ thread.conversations.length }} 段会话 · 最新 #{{ thread.latestConversationId }} · {{ formatDate(thread.conversations.at(-1)?.createdAt ?? Date.now()) }}</span>
+            <span class="text-[10px] text-muted-foreground">最新 #{{ thread.latestConversationId }} · {{ formatFullDate(thread.conversations.at(-1)?.createdAt ?? Date.now()) }} · {{ weekdayLong(thread.conversations.at(-1)?.createdAt ?? Date.now()) }}</span>
           </template>
           <span v-else class="text-sm text-muted-foreground">选择左侧用户查看聊天记录</span>
           <div v-if="thread" class="ml-auto flex items-center gap-1.5">
@@ -88,18 +88,18 @@
               <p v-if="dayChanged(index)" class="self-center py-1 text-[10px] text-muted-foreground">{{ formatDay(message.createdAt) }}</p>
               <div v-if="conversationChanged(index)" class="my-2 flex items-center gap-2 self-center text-[10px] text-muted-foreground">
                 <span class="h-px w-8 bg-border" />
-                <span class="rounded-full border px-2 py-0.5">会话 #{{ message.conversationId }} · {{ formatDay(message.createdAt) }} · {{ statusText(conversationStatus(message.conversationId)) }}</span>
+                <span class="rounded-full border px-2 py-0.5">会话 #{{ message.conversationId }} · {{ formatFullDate(message.createdAt) }} · {{ weekdayLong(message.createdAt) }} · {{ statusText(conversationStatus(message.conversationId)) }}</span>
                 <span class="h-px w-8 bg-border" />
               </div>
               <div class="group flex max-w-full items-end gap-2" :class="[message.sender === 'AGENT' ? 'flex-row-reverse self-end' : 'self-start', selectMode ? 'cursor-pointer' : '']" :role="selectMode ? 'button' : undefined" :tabindex="selectMode ? 0 : undefined" :aria-pressed="selectMode ? selectedIds.includes(message.id) : undefined" @click="selectMode && toggleSelect(message.id)" @keydown.enter.prevent="selectMode && toggleSelect(message.id)" @keydown.space.prevent="selectMode && toggleSelect(message.id)">
                 <div class="flex max-w-[32rem] flex-col gap-1" :class="message.sender === 'AGENT' ? 'items-end' : 'items-start'">
-                  <div class="relative whitespace-pre-wrap rounded-lg px-3 py-2 text-sm leading-6" :class="[message.sender === 'AGENT' ? 'rounded-tr-sm bg-primary text-primary-foreground' : 'rounded-tl-sm bg-muted', selectedIds.includes(message.id) ? 'ring-2 ring-primary/60 ring-offset-1 ring-offset-background' : '']">
+                  <div class="relative whitespace-pre-wrap rounded-lg px-3 py-2 text-left text-sm leading-6" :class="[message.sender === 'AGENT' ? 'rounded-tr-sm bg-primary text-primary-foreground' : 'rounded-tl-sm bg-muted', selectedIds.includes(message.id) ? 'ring-2 ring-primary/60 ring-offset-1 ring-offset-background' : '']">
                     <CheckCircle2Icon v-if="selectedIds.includes(message.id)" class="absolute -left-1.5 -top-1.5 size-4 rounded-full bg-background text-primary" />
                     {{ message.content }}
                   </div>
                   <p class="flex items-center gap-1 whitespace-nowrap text-[10px] text-muted-foreground">
                     <span>{{ formatTime(message.createdAt) }}</span>
-                    <span v-if="message.sender === 'AGENT'" class="flex items-center gap-1"><CheckCheckIcon :size="11" :class="isReadByUser(message) ? 'text-emerald-500' : 'opacity-50'" />{{ isReadByUser(message) ? "用户已读" : "用户未读" }}</span>
+                    <span v-if="message.sender === 'AGENT'" class="flex items-center gap-1"><CheckCheckIcon :size="11" :class="isReadByUser(message) ? 'text-emerald-500' : 'opacity-50'" />{{ isReadByUser(message) ? "已读" : "未读" }}</span>
                   </p>
                 </div>
               </div>
@@ -181,8 +181,15 @@ function statusClass(status: string) {
   return status === "CLOSED" ? "border-rose-500/40 bg-rose-500/10 text-rose-600" : "border-emerald-500/40 bg-emerald-500/10 text-emerald-600";
 }
 function formatTime(value: Date | string | number) { return formatDateInTimezone(value, timezone.value, { hour: "2-digit", minute: "2-digit" }); }
+function dateParts(value: Date | string | number) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone.value, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(value));
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return { year: values.year ?? "", month: values.month ?? "", day: values.day ?? "" };
+}
+function weekdayLong(value: Date | string | number) { return new Intl.DateTimeFormat("zh-CN", { timeZone: timezone.value, weekday: "long" }).format(new Date(value)); }
 function formatDate(value: Date | string | number) { return formatDateInTimezone(value, timezone.value, { year: "numeric", month: "2-digit", day: "2-digit" }); }
-function formatDay(value: Date | string | number) { return formatDateInTimezone(value, timezone.value, { month: "long", day: "numeric", weekday: "short" }); }
+function formatFullDate(value: Date | string | number) { const { year, month, day } = dateParts(value); return `${year}年${month}月${day}日`; }
+function formatDay(value: Date | string | number) { const { month, day } = dateParts(value); return `${Number(month)}月${Number(day)}日 · ${weekdayLong(value)}`; }
 function formatShort(value: Date | string | number | null) {
   if (!value) return "";
   const date = new Date(value);

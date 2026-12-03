@@ -12,19 +12,16 @@
       </div>
     </header>
 
-    <section class="border-b bg-background pt-16">
-      <div class="mx-auto max-w-6xl px-5 py-8">
-        <p class="text-xs text-muted-foreground">最后更新：{{ updatedAt }}</p>
-        <h1 class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{{ title }}</h1>
-        <p class="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground">{{ summary }}</p>
-      </div>
-    </section>
-
-    <section class="mx-auto w-full max-w-6xl flex-1 px-5 py-10">
-      <article class="mx-auto grid max-w-3xl gap-8 rounded-lg border bg-background p-6 sm:p-10">
-        <div v-for="section in sections" :key="section.heading" class="grid gap-3">
-          <h2 class="text-base font-semibold">{{ section.heading }}</h2>
-          <p v-for="paragraph in section.paragraphs" :key="paragraph" class="text-sm leading-7 text-muted-foreground">{{ paragraph }}</p>
+    <section class="mx-auto w-full max-w-3xl flex-1 px-5 pb-14 pt-24">
+      <article class="rounded-xl border bg-background px-6 py-8 shadow-xs sm:px-10 sm:py-12">
+        <p class="text-xs tabular-nums text-muted-foreground">最后更新：{{ updatedAt }}</p>
+        <h1 class="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">{{ title }}</h1>
+        <p class="mt-4 border-b pb-6 text-sm leading-7 text-muted-foreground">{{ summary }}</p>
+        <div class="mt-8 grid gap-8">
+          <section v-for="section in sections" :key="section.heading" class="grid gap-3">
+            <h2 class="text-base font-semibold text-foreground">{{ section.heading }}</h2>
+            <p v-for="paragraph in section.paragraphs" :key="paragraph" class="text-sm leading-7 text-muted-foreground">{{ paragraph }}</p>
+          </section>
         </div>
       </article>
     </section>

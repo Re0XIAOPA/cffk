@@ -1,6 +1,6 @@
 <template>
-  <div v-if="enabled" class="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-3">
-    <section v-if="open" class="flex h-[min(34rem,calc(100vh-2rem))] w-[min(23rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border bg-background shadow-xl">
+  <div v-if="enabled" class="fixed bottom-8 right-6 z-40 flex flex-col items-end gap-3">
+    <section v-if="open" class="flex h-[min(34rem,calc(100vh-8.5rem))] w-[min(23rem,calc(100vw-3rem))] flex-col overflow-hidden rounded-xl border bg-background shadow-xl">
       <header class="border-b px-4 py-3">
         <div class="flex items-center gap-3">
           <img v-if="settings?.avatarUrl" :src="settings.avatarUrl" alt="" class="size-9 shrink-0 rounded-full border-2 border-border object-cover shadow-sm" />
@@ -59,7 +59,16 @@
       </div>
     </section>
 
-    <Button class="size-12 rounded-full shadow-lg" aria-label="在线客服" @click="toggle"><HeadsetIcon class="size-5" /></Button>
+    <div class="relative">
+      <template v-if="!open">
+        <span class="support-ripple pointer-events-none absolute inset-0 rounded-full border-2 border-primary/40" />
+        <span class="support-ripple pointer-events-none absolute inset-0 rounded-full border-2 border-primary/25" style="animation-delay: 1.2s" />
+      </template>
+      <Button class="relative size-12 rounded-full shadow-lg" aria-label="在线客服" @click="toggle">
+        <HeadsetIcon v-if="!open" class="size-5" />
+        <XIcon v-else class="size-5" />
+      </Button>
+    </div>
   </div>
 </template>
 

@@ -166,3 +166,10 @@
     background: color-mix(in oklab, var(--muted-foreground) 45%, transparent);
   }
 }
+
+@keyframes support-ripple {
+  0% { transform: scale(1); opacity: 0.55; }
+  70% { opacity: 0.12; }
+  100% { transform: scale(1.85); opacity: 0; }
+}
+.support-ripple { animation: support-ripple 2.4s cubic-bezier(0.22, 0.61, 0.36, 1) infinite; }
