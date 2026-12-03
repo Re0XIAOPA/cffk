@@ -95,14 +95,22 @@ async function getLatestConversation(db: Db, userId: string) {
   return row;
 }
 
-/** 取用户当前会话：无会话则新建；开启自动结束且超时则关单并标记 timedOut。 */
-async function resolveConversation(db: Db, userId: string, autoCloseMinutes: number) {
+/** 取用户当前会话：无会话则新建；开启自动结束且超时则关单并标记 timedOut。
+ * 客服面板打开期间前端会轮询并携带 touch，心跳会刷新 updatedAt，
+ * 因此超时只从「面板关闭后」开始计算，不按最后一条消息时间算。 */
+async function resolveConversation(db: Db, userId: string, autoCloseMinutes: number, options: { touch?: boolean } = {}) {
   const latest = await getLatestConversation(db, userId);
   if (!latest) return { conversation: await createConversation(db, userId), timedOut: false };
+  const now = Date.now();
+  if (options.touch && latest.status === "OPEN" && now - new Date(latest.updatedAt).getTime() > 60_000) {
+    const touchedAt = new Date(now);
+    await db.update(supportConversation).set({ updatedAt: touchedAt }).where(eq(supportConversation.id, latest.id));
+    latest.updatedAt = touchedAt;
+  }
   if (latest.status === "OPEN" && autoCloseMinutes > 0) {
-    const lastActivity = latest.lastMessageAt ?? latest.createdAt;
-    if (Date.now() - new Date(lastActivity).getTime() > autoCloseMinutes * 60_000) {
-      await db.update(supportConversation).set({ status: "CLOSED", updatedAt: new Date() }).where(eq(supportConversation.id, latest.id));
+    const lastActivity = Math.max(new Date(latest.lastMessageAt ?? latest.createdAt).getTime(), new Date(latest.updatedAt).getTime(), new Date(latest.createdAt).getTime());
+    if (now - lastActivity > autoCloseMinutes * 60_000) {
+      await db.update(supportConversation).set({ status: "CLOSED", updatedAt: new Date(now) }).where(eq(supportConversation.id, latest.id));
       return { conversation: { ...latest, status: "CLOSED" as const }, timedOut: true };
     }
   }
@@ -184,7 +192,7 @@ async function internalOnSendSupportMessage(input: { content: string }) {
 async function internalOnPollSupportMessages(input: { afterId?: number }) {
   const { db, user } = requireUser();
   const settings = await loadSettings(db);
-  const { conversation } = await resolveConversation(db, user.id, settings.autoCloseMinutes);
+  const { conversation } = await resolveConversation(db, user.id, settings.autoCloseMinutes, { touch: true });
   if (conversation.status !== "OPEN") return { status: conversation.status, messages: [], unreadForAdmin: conversation.unreadForAdmin };
   const afterId = Number(input?.afterId ?? 0);
   const messages = await db.select().from(supportMessage)
