@@ -193,6 +193,8 @@ export const zhCNErrorMessages: Record<string, string> = {
   PAYMENT_RETURN_URL_INVALID: "返回地址无效：必须使用本站域名。",
   PAYMENT_CHANNEL_INVALID: "所选支付子渠道不可用。",
   PAYMENT_CREATE_FAILED: "支付请求创建失败，请稍后重试。",
+  REDEEM_CODE_REQUIRED: "该支付方式需要先输入兑换码。",
+  REDEEM_CODE_INSUFFICIENT: "兑换码未抵扣至 0 元，订单已关闭。兑换码仅限一次使用，请核对后重试。",
   BEPUSDT_CREATE_FAILED: "BEpusdt 支付请求创建失败，请稍后重试。",
   STRIPE_CREATE_FAILED: "Stripe 支付请求创建失败，请稍后重试。",
   HASHPAY_CREATE_FAILED: "HashPay 支付请求创建失败，请稍后重试。",

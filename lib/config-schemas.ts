@@ -69,7 +69,7 @@ export type PerpayConfig = {
   returnUrl: string;
 };
 
-export type PaymentProviderConfig = AlipayConfig | EpayConfig | BepusdtConfig | StripeConfig | HashpayConfig | PerpayConfig;
+export type PaymentProviderConfig = AlipayConfig | EpayConfig | BepusdtConfig | StripeConfig | HashpayConfig | PerpayConfig | RedeemConfig;
 
 export type EmailProviderConfig =
   | { kind: "smtp"; host: string; port: number; secure: boolean; username: string; password: string; authType?: "plain" | "login" | "cram-md5"; from: string; fromName?: string; replyTo?: string }
@@ -219,6 +219,22 @@ export function parseBepusdtConfig(json: string): BepusdtConfig {
     schemaVersion: 1,
     baseUrl: requireUrl(value.baseUrl, "baseUrl"),
     appSecret: requireString(value.appSecret, "appSecret"),
+    notifyUrl: requirePaymentUrl(value.notifyUrl, "notifyUrl", true),
+    returnUrl: requirePaymentUrl(value.returnUrl, "returnUrl", true),
+  };
+}
+
+export type RedeemConfig = {
+  schemaVersion: 1;
+  notifyUrl: string;
+  returnUrl: string;
+};
+
+export function parseRedeemConfig(json: string): RedeemConfig {
+  const value = parseJsonObject(json, "Redeem");
+  requireSchemaVersion(value, "schemaVersion");
+  return {
+    schemaVersion: 1,
     notifyUrl: requirePaymentUrl(value.notifyUrl, "notifyUrl", true),
     returnUrl: requirePaymentUrl(value.returnUrl, "returnUrl", true),
   };

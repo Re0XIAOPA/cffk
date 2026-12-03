@@ -137,6 +137,7 @@ const messages = {
     currentPrice: "当前价格",
     noPaymentMethod: "当前没有可用的支付方式，请稍后再试。",
     noAvailablePaymentChannel: "该商品没有可用的支付渠道。",
+    redeemCodeRequired: "该商品为兑换码支付：请先输入兑换码并抵扣至 0 元，再提交订单。",
     turnstileRequired: "请先完成人机验证。",
     contactEmail: "联系邮箱",
     quantity: "购买数量",

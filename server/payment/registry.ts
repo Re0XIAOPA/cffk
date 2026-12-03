@@ -8,11 +8,12 @@ import {
   parseEpayConfig,
   parseHashpayConfig,
   parsePerpayConfig,
+  parseRedeemConfig,
   parseStripeConfig,
   type PaymentProviderConfig,
 } from "@/lib/config-schemas";
 
-export type PaymentProviderKind = "ALIPAY" | "EPAY" | "BEPUSDT" | "STRIPE" | "HASHPAY" | "PERPAY";
+export type PaymentProviderKind = "ALIPAY" | "EPAY" | "BEPUSDT" | "STRIPE" | "HASHPAY" | "PERPAY" | "REDEEM";
 export type PaymentChannel = "web" | "wap" | "face_to_face" | "alipay" | "wxpay" | "qqpay";
 
 
@@ -120,6 +121,13 @@ export const paymentProviderDefinitions: Record<PaymentProviderKind, ProviderDef
     createAdapter: (config) => createProviderAdapter("HASHPAY", config),
     supportedCurrencies: "config",
     callbackResponse: "text",
+  },
+  REDEEM: {
+    provider: "REDEEM", title: "兑换码支付", schemaVersion: 1,
+    fields: [{ ...common.notifyUrl, required: false }, { ...common.returnUrl, required: false }],
+    defaults: { schemaVersion: 1, notifyUrl: "", returnUrl: "" },
+    parseConfig: parseRedeemConfig, getChannels: () => [], createAdapter: (config) => createProviderAdapter("REDEEM", config), callbackResponse: "text",
+    supportedCurrencies: ["CNY"],
   },
   PERPAY: {
     provider: "PERPAY", title: "PerPay", schemaVersion: 1,

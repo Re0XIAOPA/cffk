@@ -193,6 +193,8 @@ export const enUSErrorMessages: Record<string, string> = {
   PAYMENT_RETURN_URL_INVALID: "Invalid return URL: it must use this site's domain.",
   PAYMENT_CHANNEL_INVALID: "The selected payment sub-channel is unavailable.",
   PAYMENT_CREATE_FAILED: "The payment request could not be created. Please try again later.",
+  REDEEM_CODE_REQUIRED: "This payment method requires a redemption code.",
+  REDEEM_CODE_INSUFFICIENT: "The redemption code did not bring the amount to 0, so the order was closed. Each code can only be used once.",
   BEPUSDT_CREATE_FAILED: "The BEpusdt payment request could not be created. Please try again later.",
   STRIPE_CREATE_FAILED: "The Stripe payment request could not be created. Please try again later.",
   HASHPAY_CREATE_FAILED: "The HashPay payment request could not be created. Please try again later.",

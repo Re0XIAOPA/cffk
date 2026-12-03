@@ -192,6 +192,8 @@ export const zhTWErrorMessages: Record<string, string> = {
   PAYMENT_NOTIFY_URL_INVALID: "回呼位址無效：必須使用本站網域，並保留目前支付頻道的回呼路徑。",
   PAYMENT_RETURN_URL_INVALID: "返回位址無效：必須使用本站網域。",
   PAYMENT_CHANNEL_INVALID: "所選支付子頻道無法使用。",
+  REDEEM_CODE_REQUIRED: "此付款方式需要先輸入兌換碼。",
+  REDEEM_CODE_INSUFFICIENT: "兌換碼未折抵至 0 元，訂單已關閉。兌換碼僅限一次使用，請確認後重試。",
   PAYMENT_CREATE_FAILED: "支付請求建立失敗，請稍後再試。",
   BEPUSDT_CREATE_FAILED: "BEpusdt 支付請求建立失敗，請稍後再試。",
   STRIPE_CREATE_FAILED: "Stripe 支付請求建立失敗，請稍後再試。",

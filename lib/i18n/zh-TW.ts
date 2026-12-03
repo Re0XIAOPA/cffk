@@ -158,6 +158,7 @@ export default {
     currentPrice: "目前價格",
     noPaymentMethod: "目前沒有可用的付款方式，請稍後再試。",
     noAvailablePaymentChannel: "該商品沒有可用的付款管道。",
+    redeemCodeRequired: "此商品為兌換碼付款：請先輸入兌換碼並折抵至 0 元，再送出訂單。",
     turnstileRequired: "請先完成人機驗證。",
     contactEmail: "聯絡信箱",
     quantity: "購買數量",

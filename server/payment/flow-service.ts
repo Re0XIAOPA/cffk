@@ -85,6 +85,10 @@ export class PaymentFlowService {
         throw cause;
       }
     }
+    if (provider.provider === "REDEEM") {
+      await closePendingOrder(this.database, created.id, { eventType: "CLOSE_ON_FAILURE", message: "兑换码未抵扣至 0 元，订单已关闭并释放库存与优惠券" }).catch((closeCause) => reportUnexpectedServerError("payment-close-redeem-order-failed", closeCause, { orderId: created.id, orderNo: created.orderNo }));
+      appError("REDEEM_CODE_INSUFFICIENT");
+    }
     const repository = paymentRepository(this.database);
     const attemptId = await repository.createAttempt({ orderId: created.id, provider: provider.provider, providerId: provider.id, channel });
     if (attemptId === null) {
