@@ -42,26 +42,36 @@
             <span class="text-[10px] text-muted-foreground">会话 #{{ thread.conversation.id }} · {{ formatDate(thread.conversation.createdAt) }}</span>
           </template>
           <span v-else class="text-sm text-muted-foreground">选择左侧会话查看聊天记录</span>
-          <Button v-if="thread" variant="outline" size="sm" class="ml-auto" @click="setStatus(thread.conversation.status === 'CLOSED' ? 'OPEN' : 'CLOSED')">{{ thread.conversation.status === "CLOSED" ? "重新打开" : "结束会话" }}</Button>
+          <div v-if="thread" class="ml-auto flex items-center gap-1.5">
+            <Button variant="outline" size="sm" @click="setStatus(thread.conversation.status === 'CLOSED' ? 'OPEN' : 'CLOSED')">{{ thread.conversation.status === "CLOSED" ? "重新打开" : "结束会话" }}</Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger as-child>
+                <Button variant="ghost" size="icon" aria-label="更多操作"><MoreHorizontalIcon /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" class="w-56">
+                <DropdownMenuLabel class="flex items-center justify-between text-xs font-normal text-muted-foreground"><span>聊天记录操作</span><span>已选 {{ selectedIds.length }} 条</span></DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem @select.prevent="toggleSelectAll">{{ selectedIds.length === (thread?.messages.length ?? 0) && thread?.messages.length ? "取消全选" : "全选当前会话" }}</DropdownMenuItem>
+                <DropdownMenuItem :disabled="!selectedIds.length || deleting" @select.prevent="deleteSelected"><Trash2Icon data-icon="inline-start" />删除选中{{ selectedIds.length ? `（${selectedIds.length}）` : "" }}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem :disabled="deleting" @select.prevent="clearConversation"><EraserIcon data-icon="inline-start" />清空本会话记录</DropdownMenuItem>
+                <DropdownMenuItem variant="destructive" :disabled="deleting" @select.prevent="clearAll"><Trash2Icon data-icon="inline-start" />清空全部会话记录</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </header>
-
-        <div v-if="thread" class="flex shrink-0 flex-wrap items-center gap-2 border-b bg-muted/30 px-3 py-1.5 text-xs">
-          <span class="text-muted-foreground">已选 {{ selectedIds.length }} 条</span>
-          <Button variant="ghost" size="sm" class="h-7 px-2 text-xs" @click="toggleSelectAll">{{ selectedIds.length === thread.messages.length && thread.messages.length ? "取消全选" : "全选" }}</Button>
-          <Button variant="outline" size="sm" class="h-7 px-2 text-xs" :disabled="!selectedIds.length || deleting" @click="deleteSelected"><Trash2Icon :size="12" />删除选中</Button>
-          <Button variant="outline" size="sm" class="h-7 px-2 text-xs" :disabled="deleting" @click="clearConversation">清空本会话</Button>
-          <Button variant="destructive" size="sm" class="ml-auto h-7 px-2 text-xs" :disabled="deleting" @click="clearAll">清空全部会话记录</Button>
-        </div>
 
         <div ref="scrollEl" class="nice-scrollbar flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-4 py-4">
           <template v-if="thread">
             <p v-if="thread.hasMore" class="self-center rounded-full border px-2 py-0.5 text-[10px] text-muted-foreground">仅显示最近 200 条，更早的记录已折叠</p>
             <template v-for="(message, index) in thread.messages" :key="message.id">
               <p v-if="dayChanged(index)" class="self-center py-1 text-[10px] text-muted-foreground">{{ formatDay(message.createdAt) }}</p>
-              <div class="group flex max-w-full items-end gap-2" :class="message.sender === 'AGENT' ? 'flex-row-reverse self-end' : 'self-start'">
-                <input type="checkbox" class="mt-2 size-3.5 shrink-0 cursor-pointer accent-primary" :checked="selectedIds.includes(message.id)" :aria-label="'选择消息 ' + message.id" @change="toggleSelect(message.id)" />
+              <div class="group flex max-w-full cursor-pointer items-end gap-2" :class="message.sender === 'AGENT' ? 'flex-row-reverse self-end' : 'self-start'" role="button" tabindex="0" :aria-pressed="selectedIds.includes(message.id)" @click="toggleSelect(message.id)" @keydown.enter.prevent="toggleSelect(message.id)" @keydown.space.prevent="toggleSelect(message.id)">
                 <div class="flex max-w-[78%] flex-col gap-1" :class="message.sender === 'AGENT' ? 'items-end' : 'items-start'">
-                  <div class="whitespace-pre-wrap rounded-lg px-3 py-2 text-sm leading-6" :class="message.sender === 'AGENT' ? 'rounded-tr-sm bg-primary text-primary-foreground' : 'rounded-tl-sm bg-muted'">{{ message.content }}</div>
+                  <div class="relative whitespace-pre-wrap rounded-lg px-3 py-2 text-sm leading-6" :class="[message.sender === 'AGENT' ? 'rounded-tr-sm bg-primary text-primary-foreground' : 'rounded-tl-sm bg-muted', selectedIds.includes(message.id) ? 'ring-2 ring-primary/60 ring-offset-1 ring-offset-background' : '']">
+                    <CheckCircle2Icon v-if="selectedIds.includes(message.id)" class="absolute -left-1.5 -top-1.5 size-4 rounded-full bg-background text-primary" />
+                    {{ message.content }}
+                  </div>
                   <p class="flex items-center gap-1 text-[10px] text-muted-foreground">
                     <span>{{ formatTime(message.createdAt) }}</span>
                     <span v-if="message.sender === 'AGENT'" class="flex items-center gap-1"><CheckCheckIcon :size="11" :class="isReadByUser(message) ? 'text-emerald-500' : 'opacity-50'" />{{ isReadByUser(message) ? "用户已读" : "用户未读" }}</span>
@@ -91,11 +101,12 @@
 
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
-import { CheckCheckIcon, RefreshCwIcon, SendIcon, SmileIcon, Trash2Icon } from "@lucide/vue";
+import { CheckCheckIcon, CheckCircle2Icon, EraserIcon, MoreHorizontalIcon, RefreshCwIcon, SendIcon, SmileIcon, Trash2Icon } from "@lucide/vue";
 import AdminPageHeader from "@/components/admin/AdminPageHeader.vue";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { runTelefunc, userErrorMessage } from "@/lib/telefunc-client";
 import { formatDateInTimezone, useSiteTimezone } from "@/lib/site-timezone";
