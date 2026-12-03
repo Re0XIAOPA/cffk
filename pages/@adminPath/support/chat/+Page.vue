@@ -51,7 +51,6 @@
       <div class="flex min-h-0 flex-col overflow-hidden rounded-lg border">
         <header class="flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2">
           <template v-if="thread">
-            <span class="flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-border bg-primary/10 text-[10px] font-medium text-primary">{{ initials(thread.user.name) }}</span>
             <span class="text-sm font-medium">{{ thread.user.name }}</span>
             <span class="text-xs text-muted-foreground">{{ thread.user.email }}</span>
             <span class="rounded border px-1.5 py-0.5 text-[10px]" :class="statusClass(thread.latestStatus)">{{ statusText(thread.latestStatus) }}</span>
@@ -91,7 +90,7 @@
                 <span class="rounded-full border px-2 py-0.5">会话 #{{ message.conversationId }} · {{ formatFullDate(message.createdAt) }} · {{ weekdayLong(message.createdAt) }} · {{ statusText(conversationStatus(message.conversationId)) }}</span>
                 <span class="h-px w-8 bg-border" />
               </div>
-              <div class="group flex max-w-full items-end gap-2" :class="[message.sender === 'AGENT' ? 'flex-row-reverse self-end' : 'self-start', selectMode ? 'cursor-pointer' : '']" :role="selectMode ? 'button' : undefined" :tabindex="selectMode ? 0 : undefined" :aria-pressed="selectMode ? selectedIds.includes(message.id) : undefined" @click="selectMode && toggleSelect(message.id)" @keydown.enter.prevent="selectMode && toggleSelect(message.id)" @keydown.space.prevent="selectMode && toggleSelect(message.id)">
+              <div class="group flex max-w-full items-end gap-2 text-left" :class="[message.sender === 'AGENT' ? 'flex-row-reverse self-end' : 'self-start', selectMode ? 'cursor-pointer' : '']" :role="selectMode ? 'button' : undefined" :tabindex="selectMode ? 0 : undefined" :aria-pressed="selectMode ? selectedIds.includes(message.id) : undefined" @click="selectMode && toggleSelect(message.id)" @keydown.enter.prevent="selectMode && toggleSelect(message.id)" @keydown.space.prevent="selectMode && toggleSelect(message.id)">
                 <div class="flex max-w-[32rem] flex-col gap-1" :class="message.sender === 'AGENT' ? 'items-end' : 'items-start'">
                   <div class="relative whitespace-pre-wrap rounded-lg px-3 py-2 text-left text-sm leading-6" :class="[message.sender === 'AGENT' ? 'rounded-tr-sm bg-primary text-primary-foreground' : 'rounded-tl-sm bg-muted', selectedIds.includes(message.id) ? 'ring-2 ring-primary/60 ring-offset-1 ring-offset-background' : '']">
                     <CheckCircle2Icon v-if="selectedIds.includes(message.id)" class="absolute -left-1.5 -top-1.5 size-4 rounded-full bg-background text-primary" />
@@ -190,12 +189,27 @@ function weekdayLong(value: Date | string | number) { return new Intl.DateTimeFo
 function formatDate(value: Date | string | number) { return formatDateInTimezone(value, timezone.value, { year: "numeric", month: "2-digit", day: "2-digit" }); }
 function formatFullDate(value: Date | string | number) { const { year, month, day } = dateParts(value); return `${year}年${month}月${day}日`; }
 function formatDay(value: Date | string | number) { const { month, day } = dateParts(value); return `${Number(month)}月${Number(day)}日 · ${weekdayLong(value)}`; }
+function dayKey(value: Date | string | number) {
+  const { year, month, day } = dateParts(value);
+  return `${year}-${month}-${day}`;
+}
+function weekStartKey() {
+  const now = new Date();
+  const { year, month, day } = dateParts(now);
+  const base = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  const offset = (base.getUTCDay() + 6) % 7;
+  base.setUTCDate(base.getUTCDate() - offset);
+  return base.toISOString().slice(0, 10);
+}
 function formatShort(value: Date | string | number | null) {
   if (!value) return "";
-  const date = new Date(value);
-  const today = new Date();
-  if (date.toDateString() === today.toDateString()) return date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
-  return `${date.getMonth() + 1}/${date.getDate()}`;
+  const now = new Date();
+  const key = dayKey(value);
+  if (key === dayKey(now)) return formatTime(value);
+  if (key === dayKey(new Date(now.getTime() - 86_400_000))) return `昨天 ${formatTime(value)}`;
+  if (key >= weekStartKey()) return weekdayLong(value);
+  const { month, day } = dateParts(value);
+  return `${Number(month)}/${day}`;
 }
 function dayChanged(index: number) {
   const current = thread.value?.messages[index];

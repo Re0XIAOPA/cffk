@@ -9,7 +9,7 @@
             <p class="truncate text-sm font-semibold">{{ settings?.agentName ?? "在线客服" }}</p>
             <p class="flex items-center gap-1.5 text-xs text-muted-foreground"><span class="size-1.5 shrink-0 rounded-full" :class="statusDotClass" />{{ statusLabel }}</p>
           </div>
-          <Button v-if="!closed" variant="ghost" size="sm" class="h-7 px-2 text-[11px] text-muted-foreground" :disabled="ending" @click="endConversation">{{ ending ? "结束中…" : "结束对话" }}</Button>
+          <Button v-if="!closed" variant="outline" size="sm" class="h-7 border-destructive/40 px-2 text-[11px] text-destructive hover:bg-destructive/10 hover:text-destructive" :disabled="ending" @click="endConversation">{{ ending ? "结束中…" : "结束对话" }}</Button>
           <Button variant="ghost" size="icon" aria-label="收起" @click="close"><XIcon /></Button>
         </div>
         <p v-if="settings" class="mt-2 rounded-md bg-muted/60 px-2.5 py-1.5 text-[11px] leading-4 text-muted-foreground">
@@ -32,7 +32,7 @@
             <button v-for="item in faq" :key="item.id" type="button" class="w-full cursor-pointer rounded-md border bg-background px-2.5 py-1.5 text-left text-xs leading-5 hover:bg-accent" @click="pickFaq(item)">{{ item.question }}</button>
           </div>
           <div v-for="message in messages" :key="message.id" class="flex max-w-[17rem] flex-col gap-1" :class="message.sender === 'USER' ? 'self-end items-end' : 'self-start items-start'">
-            <div class="whitespace-pre-wrap rounded-lg px-3 py-2 text-sm leading-6" :class="message.sender === 'USER' ? 'rounded-tr-sm bg-primary text-primary-foreground' : message.sender === 'SYSTEM' ? 'rounded-tl-sm border border-dashed bg-background text-muted-foreground' : 'rounded-tl-sm bg-muted'">{{ message.content }}</div>
+            <div class="whitespace-pre-wrap rounded-lg px-3 py-2 text-left text-sm leading-6" :class="message.sender === 'USER' ? 'rounded-tr-sm bg-primary text-primary-foreground' : message.sender === 'SYSTEM' ? 'rounded-tl-sm border border-border bg-secondary text-secondary-foreground' : 'rounded-tl-sm bg-muted'">{{ message.content }}</div>
             <p class="flex items-center gap-1 whitespace-nowrap text-[10px] text-muted-foreground">
               <span>{{ formatTime(message.createdAt) }}</span>
               <span v-if="message.sender === 'USER'" class="flex items-center gap-1"><CheckCheckIcon :size="11" :class="isRead(message) ? 'text-emerald-500' : 'opacity-50'" />{{ isRead(message) ? "已读" : "未读" }}</span>
@@ -114,11 +114,7 @@ let polling = false;
 const scrollEl = ref<HTMLElement | null>(null);
 
 function formatTime(value: Date | string | number) {
-  const date = new Date(value);
-  const today = new Date();
-  const sameDay = date.toDateString() === today.toDateString();
-  const time = date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
-  return sameDay ? time : `${date.getMonth() + 1}月${date.getDate()}日 ${time}`;
+  return new Date(value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
 }
 
 function scrollToBottom() { void nextTick(() => { if (scrollEl.value) scrollEl.value.scrollTop = scrollEl.value.scrollHeight; }); }
@@ -205,7 +201,10 @@ async function startNew() {
   } catch { /* runTelefunc 已提示 */ } finally { starting.value = false; }
 }
 
-function pickFaq(item: SupportFaq) { messages.value.push({ id: -Date.now(), sender: "SYSTEM", content: item.answer, createdAt: new Date().toISOString() }); scrollToBottom(); }
+function pickFaq(item: SupportFaq) {
+  messages.value.push({ id: -Date.now(), sender: "SYSTEM", content: item.answer, createdAt: new Date().toISOString() });
+  scrollToBottom();
+}
 
 onBeforeUnmount(stopPolling);
 </script>
