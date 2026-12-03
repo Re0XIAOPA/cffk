@@ -27,6 +27,10 @@
         <template v-else>
           <div v-if="hasMore" class="self-center rounded-full border px-2 py-0.5 text-[10px] text-muted-foreground">仅显示最近 {{ messageWindow }} 条消息</div>
           <div class="max-w-[17rem] self-start rounded-lg rounded-tl-sm bg-muted px-3 py-2 text-sm leading-6">{{ settings?.welcomeMessage }}</div>
+          <div v-if="faq.length && !closed" class="grid gap-1.5 rounded-lg border bg-muted/30 p-2">
+            <p class="px-1 text-[11px] text-muted-foreground">常见问题（点选即可查看答案）</p>
+            <button v-for="item in faq" :key="item.id" type="button" class="w-full cursor-pointer rounded-md border bg-background px-2.5 py-1.5 text-left text-xs leading-5 hover:bg-accent" @click="pickFaq(item)">{{ item.question }}</button>
+          </div>
           <div v-for="message in messages" :key="message.id" class="flex max-w-[17rem] flex-col gap-1" :class="message.sender === 'USER' ? 'self-end items-end' : 'self-start items-start'">
             <div class="whitespace-pre-wrap rounded-lg px-3 py-2 text-left text-sm leading-6" :class="message.sender === 'USER' ? 'rounded-tr-sm bg-primary text-primary-foreground' : message.sender === 'SYSTEM' ? 'rounded-tl-sm border border-border bg-secondary text-secondary-foreground' : 'rounded-tl-sm bg-muted'">{{ message.content }}</div>
             <p class="flex items-center gap-1 whitespace-nowrap text-[10px] text-muted-foreground">
@@ -35,10 +39,6 @@
             </p>
           </div>
 
-          <div v-if="faq.length && !closed" class="grid gap-1.5 rounded-lg border bg-muted/30 p-2">
-            <p class="px-1 text-[11px] text-muted-foreground">常见问题（点选即可查看答案）</p>
-            <button v-for="item in faq" :key="item.id" type="button" class="w-full cursor-pointer rounded-md border bg-background px-2.5 py-1.5 text-left text-xs leading-5 hover:bg-accent" @click="pickFaq(item)">{{ item.question }}</button>
-          </div>
           <div v-if="closed" class="mt-1 grid gap-2 rounded-lg border border-dashed bg-muted/40 px-3 py-3 text-center">
             <p class="text-sm font-medium">当前会话已结束</p>
             <p class="text-xs leading-5 text-muted-foreground">历史消息仍保留在这里。需要继续咨询，可以开启一轮新的会话。</p>

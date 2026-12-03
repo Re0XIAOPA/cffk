@@ -92,9 +92,9 @@
               </div>
               <div class="group flex max-w-full items-end gap-2 text-left" :class="[message.sender === 'AGENT' ? 'flex-row-reverse self-end' : 'self-start', selectMode ? 'cursor-pointer' : '']" :role="selectMode ? 'button' : undefined" :tabindex="selectMode ? 0 : undefined" :aria-pressed="selectMode ? selectedIds.includes(message.id) : undefined" @click="selectMode && toggleSelect(message.id)" @keydown.enter.prevent="selectMode && toggleSelect(message.id)" @keydown.space.prevent="selectMode && toggleSelect(message.id)">
                 <div class="flex max-w-[32rem] flex-col gap-1" :class="message.sender === 'AGENT' ? 'items-end' : 'items-start'">
-                  <div class="relative whitespace-pre-wrap rounded-lg px-3 py-2 text-left text-sm leading-6" :class="[message.sender === 'AGENT' ? 'rounded-tr-sm bg-primary text-primary-foreground' : 'rounded-tl-sm bg-muted', selectedIds.includes(message.id) ? 'ring-2 ring-primary/60 ring-offset-1 ring-offset-background' : '']">
+                  <div class="relative rounded-lg px-3 py-2 text-left text-sm leading-6" :class="[message.sender === 'AGENT' ? 'rounded-tr-sm bg-primary text-primary-foreground' : 'rounded-tl-sm bg-muted', selectedIds.includes(message.id) ? 'ring-2 ring-primary/60 ring-offset-1 ring-offset-background' : '']">
                     <CheckCircle2Icon v-if="selectedIds.includes(message.id)" class="absolute -left-1.5 -top-1.5 size-4 rounded-full bg-background text-primary" />
-                    {{ message.content }}
+                    <span class="whitespace-pre-wrap">{{ message.content }}</span>
                   </div>
                   <p class="flex items-center gap-1 whitespace-nowrap text-[10px] text-muted-foreground">
                     <span>{{ formatTime(message.createdAt) }}</span>
